@@ -38,7 +38,7 @@ endpoints. Eso corresponde a los pasos siguientes del plan.
 
 ## Proximos pasos
 
-- Paso 5: configurar la base de datos MySQL.
+- Paso 5: configurar la base de datos MySQL. (LISTO)
 - Paso 6: crear las primeras entidades (`Categoria`, `Producto`, `VarianteProducto`).
 - Paso 7: CRUD completo de productos.
 - Paso 8: control y movimientos de stock.
