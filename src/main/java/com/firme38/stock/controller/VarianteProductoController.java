@@ -82,6 +82,7 @@ public class VarianteProductoController {
         VarianteProducto variante = VarianteProducto.builder()
                 .producto(producto)
                 .talle(request.talle())
+                .color(request.color())
                 .stockActual(request.stockActual() != null
                         ? request.stockActual()
                         : 0)
@@ -114,6 +115,7 @@ public class VarianteProductoController {
         VarianteProducto datos = VarianteProducto.builder()
                 .producto(producto)
                 .talle(request.talle())
+                .color(request.color())
                 .stockActual(request.stockActual() != null
                         ? request.stockActual()
                         : 0)

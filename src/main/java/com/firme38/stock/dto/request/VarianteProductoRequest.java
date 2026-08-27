@@ -14,6 +14,9 @@ public record VarianteProductoRequest(
         @Size(max = 50, message = "El talle no puede superar los 50 caracteres")
         String talle,
 
+        @Size(max = 50, message = "El color no puede superar los 50 caracteres")
+        String color,
+
         @Min(value = 0, message = "El stock no puede ser negativo")
         Integer stockActual,
 

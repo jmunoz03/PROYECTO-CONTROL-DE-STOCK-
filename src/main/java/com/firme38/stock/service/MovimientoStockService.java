@@ -1,3 +1,4 @@
+
 package com.firme38.stock.service;
 
 import com.firme38.stock.model.MovimientoStock;
@@ -54,32 +55,39 @@ public class MovimientoStockService {
             );
         }
 
+        if (tipo == null) {
+            throw new RuntimeException(
+                    "El tipo de movimiento es obligatorio"
+            );
+        }
+
         VarianteProducto variante = varianteProductoRepository
                 .findById(varianteProductoId)
                 .orElseThrow(() -> new RuntimeException(
                         "Variante de producto no encontrada"
                 ));
 
-        int stockActual = variante.getStockActual();
+        int stockAnterior = variante.getStockActual();
+        int stockPosterior;
 
         switch (tipo) {
 
             case ENTRADA:
-                stockActual += cantidad;
+                stockPosterior = stockAnterior + cantidad;
                 break;
 
             case SALIDA:
-                if (stockActual < cantidad) {
+                if (stockAnterior < cantidad) {
                     throw new RuntimeException(
                             "Stock insuficiente para realizar la salida"
                     );
                 }
 
-                stockActual -= cantidad;
+                stockPosterior = stockAnterior - cantidad;
                 break;
 
             case AJUSTE:
-                stockActual = cantidad;
+                stockPosterior = cantidad;
                 break;
 
             default:
@@ -88,7 +96,7 @@ public class MovimientoStockService {
                 );
         }
 
-        variante.setStockActual(stockActual);
+        variante.setStockActual(stockPosterior);
 
         varianteProductoRepository.save(variante);
 
@@ -96,6 +104,8 @@ public class MovimientoStockService {
                 .varianteProducto(variante)
                 .tipo(tipo)
                 .cantidad(cantidad)
+                .stockAnterior(stockAnterior)
+                .stockPosterior(stockPosterior)
                 .observacion(observacion)
                 .fecha(LocalDateTime.now())
                 .build();
@@ -108,3 +118,4 @@ public class MovimientoStockService {
         movimientoStockRepository.delete(movimiento);
     }
 }
+

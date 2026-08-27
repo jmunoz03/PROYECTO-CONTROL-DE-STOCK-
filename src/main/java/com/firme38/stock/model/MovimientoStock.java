@@ -21,18 +21,28 @@ public class MovimientoStock {
 
     @ManyToOne
     @JoinColumn(name = "variante_producto_id", nullable = false)
-    private com.firme38.stock.model.VarianteProducto varianteProducto;
+    private VarianteProducto varianteProducto;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, length = 30)
     private TipoMovimiento tipo;
 
     @Column(nullable = false)
     private Integer cantidad;
 
+    @Column(name = "stock_anterior", nullable = false)
+    private Integer stockAnterior;
+
+    @Column(name = "stock_posterior", nullable = false)
+    private Integer stockPosterior;
+
+    @Column(length = 255)
+    private String motivo;
+
     @Column(length = 255)
     private String observacion;
 
     @Column(nullable = false)
-    private LocalDateTime fecha;
+    @Builder.Default
+    private LocalDateTime fecha = LocalDateTime.now();
 }
