@@ -5,7 +5,7 @@ import com.firme38.stock.model.VarianteProducto;
 import org.springframework.stereotype.Component;
 
 @Component
-public class VarianteProductoMapper {
+public class piVarianteProductoMapper {
 
     public VarianteProductoResponse toResponse(
             VarianteProducto variante) {
