@@ -4,5 +4,7 @@ public enum TipoMovimiento {
 
     ENTRADA,
     SALIDA,
-    AJUSTE
+    AJUSTE,
+    VENTA,
+    DEVOLUCION
 }
