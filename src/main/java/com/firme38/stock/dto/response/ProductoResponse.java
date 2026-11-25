@@ -1,13 +1,12 @@
 package com.firme38.stock.dto.response;
 
 public record ProductoResponse(
-        Long id,
+        Integer id,
         String nombre,
         String descripcion,
-        Long categoriaId,
+        Integer categoriaId,
         String categoriaNombre,
-        Long marcaId,
+        Integer marcaId,
         String marcaNombre,
-        Boolean activo
-) {
-}
+        Integer activo
+) {}

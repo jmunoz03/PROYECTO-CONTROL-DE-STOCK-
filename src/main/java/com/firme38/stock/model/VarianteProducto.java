@@ -1,10 +1,13 @@
+
 package com.firme38.stock.model;
 
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.math.BigDecimal;
+
 @Entity
-@Table(name = "variantes_producto")
+@Table(name = "VarianteProducto")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -13,28 +16,34 @@ import lombok.*;
 public class VarianteProducto {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @Column(name = "IdVariante")
+    private Integer id;
 
-    @ManyToOne
-    @JoinColumn(name = "producto_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "IdProducto", nullable = false)
     private Producto producto;
 
-    @Column(nullable = false, length = 50)
-    private String talle;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "IdSegmento", nullable = false)
+    private Segmento segmento;
 
-    @Column(length = 50)
-    private String color;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "IdTalle", nullable = false)
+    private Talle talle;
 
-    @Column(name = "stock_actual", nullable = false)
-    @Builder.Default
-    private Integer stockActual = 0;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "IdColor", nullable = false)
+    private Color color;
 
-    @Column(name = "stock_minimo", nullable = false)
-    @Builder.Default
-    private Integer stockMinimo = 0;
+    @Column(name = "SKU", nullable = false)
+    private String sku;
 
-    @Column(nullable = false)
-    @Builder.Default
-    private Boolean activo = true;
+    @Column(name = "PrecioVenta", nullable = false)
+    private BigDecimal precioVenta;
+
+    @Column(name = "StockActual", nullable = false)
+    private Integer stockActual;
+
+    @Column(name = "StockMinimo", nullable = false)
+    private Integer stockMinimo;
 }

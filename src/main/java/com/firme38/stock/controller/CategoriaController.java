@@ -1,7 +1,7 @@
 package com.firme38.stock.controller;
 
-import com.firme38.stock.model.Categoria;
-import com.firme38.stock.repository.CategoriaRepository;
+import com.firme38.stock.dto.response.CategoriaResponse;
+import com.firme38.stock.service.CategoriaService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -11,23 +11,24 @@ import java.util.List;
 @RequestMapping("/categorias")
 public class CategoriaController {
 
-    private final CategoriaRepository categoriaRepository;
+    private final CategoriaService categoriaService;
 
-    public CategoriaController(CategoriaRepository categoriaRepository) {
-        this.categoriaRepository = categoriaRepository;
+    public CategoriaController(CategoriaService categoriaService) {
+        this.categoriaService = categoriaService;
     }
 
     @GetMapping
-    public List<Categoria> listar() {
-        return categoriaRepository.findAll();
+    public ResponseEntity<List<CategoriaResponse>> listar() {
+
+        return ResponseEntity.ok(categoriaService.listar());
     }
 
-    @PostMapping
-    public ResponseEntity<Categoria> crear(@RequestBody Categoria categoria) {
-        if (categoriaRepository.existsByNombre(categoria.getNombre())) {
-            return ResponseEntity.badRequest().build();
-        }
+    @GetMapping("/{id}")
+    public ResponseEntity<CategoriaResponse> buscarPorId(
+            @PathVariable Integer id) {
 
-        return ResponseEntity.ok(categoriaRepository.save(categoria));
+        return ResponseEntity.ok(
+                categoriaService.buscarPorId(id)
+        );
     }
 }

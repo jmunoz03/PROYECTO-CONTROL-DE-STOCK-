@@ -1,121 +1,89 @@
 
 package com.firme38.stock.service;
 
+import com.firme38.stock.dto.request.AjusteStockRequest;
 import com.firme38.stock.model.MovimientoStock;
-import com.firme38.stock.model.VarianteProducto;
-import com.firme38.stock.model.enums.TipoMovimiento;
 import com.firme38.stock.repository.MovimientoStockRepository;
-import com.firme38.stock.repository.VarianteProductoRepository;
+import org.springframework.jdbc.core.ConnectionCallback;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
+import java.sql.CallableStatement;
 import java.util.List;
 
 @Service
 public class MovimientoStockService {
 
     private final MovimientoStockRepository movimientoStockRepository;
-    private final VarianteProductoRepository varianteProductoRepository;
+    private final JdbcTemplate jdbcTemplate;
 
     public MovimientoStockService(
             MovimientoStockRepository movimientoStockRepository,
-            VarianteProductoRepository varianteProductoRepository) {
-
+            JdbcTemplate jdbcTemplate) {
         this.movimientoStockRepository = movimientoStockRepository;
-        this.varianteProductoRepository = varianteProductoRepository;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
+    @Transactional(readOnly = true)
     public List<MovimientoStock> listarTodos() {
         return movimientoStockRepository.findAll();
     }
 
-    public MovimientoStock buscarPorId(Long id) {
+    @Transactional(readOnly = true)
+    public MovimientoStock buscarPorId(Integer id) {
         return movimientoStockRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException(
                         "Movimiento de stock no encontrado"
                 ));
     }
 
-    public List<MovimientoStock> listarPorVariante(Long varianteProductoId) {
+    @Transactional(readOnly = true)
+    public List<MovimientoStock> listarPorVariante(Integer varianteProductoId) {
         return movimientoStockRepository
                 .findByVarianteProductoIdOrderByFechaDesc(varianteProductoId);
     }
 
     @Transactional
-    public MovimientoStock registrarMovimiento(
-            Long varianteProductoId,
-            TipoMovimiento tipo,
-            Integer cantidad,
-            String observacion) {
+    public void ajustarStock(AjusteStockRequest request) {
 
-        if (cantidad == null || cantidad <= 0) {
-            throw new RuntimeException(
-                    "La cantidad debe ser mayor a cero"
+        if (request.varianteId() == null || request.varianteId() <= 0) {
+            throw new IllegalArgumentException("La variante es obligatoria");
+        }
+
+        if (request.nuevaCantidad() == null || request.nuevaCantidad() < 0) {
+            throw new IllegalArgumentException(
+                    "La nueva cantidad no puede ser negativa"
             );
         }
 
-        if (tipo == null) {
-            throw new RuntimeException(
-                    "El tipo de movimiento es obligatorio"
-            );
+        if (request.usuarioId() == null || request.usuarioId() <= 0) {
+            throw new IllegalArgumentException("El usuario es obligatorio");
         }
 
-        VarianteProducto variante = varianteProductoRepository
-                .findById(varianteProductoId)
-                .orElseThrow(() -> new RuntimeException(
-                        "Variante de producto no encontrada"
-                ));
+        String observacion = request.observacion();
 
-        int stockAnterior = variante.getStockActual();
-        int stockPosterior;
-
-        switch (tipo) {
-
-            case ENTRADA:
-                stockPosterior = stockAnterior + cantidad;
-                break;
-
-            case SALIDA:
-                if (stockAnterior < cantidad) {
-                    throw new RuntimeException(
-                            "Stock insuficiente para realizar la salida"
-                    );
-                }
-
-                stockPosterior = stockAnterior - cantidad;
-                break;
-
-            case AJUSTE:
-                stockPosterior = cantidad;
-                break;
-
-            default:
-                throw new RuntimeException(
-                        "Tipo de movimiento no válido"
-                );
+        if (observacion == null || observacion.isBlank()) {
+            observacion = "Ajuste manual de inventario";
         }
 
-        variante.setStockActual(stockPosterior);
+        String observacionFinal = observacion;
 
-        varianteProductoRepository.save(variante);
+        jdbcTemplate.execute((ConnectionCallback<Void>) connection -> {
 
-        MovimientoStock movimiento = MovimientoStock.builder()
-                .varianteProducto(variante)
-                .tipo(tipo)
-                .cantidad(cantidad)
-                .stockAnterior(stockAnterior)
-                .stockPosterior(stockPosterior)
-                .observacion(observacion)
-                .fecha(LocalDateTime.now())
-                .build();
+            try (CallableStatement statement = connection.prepareCall(
+                    "{call dbo.SP_AjustarStock(?, ?, ?, ?)}"
+            )) {
 
-        return movimientoStockRepository.save(movimiento);
-    }
+                statement.setInt(1, request.varianteId());
+                statement.setInt(2, request.nuevaCantidad());
+                statement.setInt(3, request.usuarioId());
+                statement.setString(4, observacionFinal);
 
-    public void eliminar(Long id) {
-        MovimientoStock movimiento = buscarPorId(id);
-        movimientoStockRepository.delete(movimiento);
+                statement.execute();
+            }
+
+            return null;
+        });
     }
 }
-

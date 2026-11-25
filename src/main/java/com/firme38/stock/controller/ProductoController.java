@@ -1,8 +1,9 @@
+
 package com.firme38.stock.controller;
 
-import com.firme38.stock.model.Producto;
+import com.firme38.stock.dto.response.ProductoResponse;
+import com.firme38.stock.mapper.ProductoMapper;
 import com.firme38.stock.repository.ProductoRepository;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -12,33 +13,49 @@ import java.util.List;
 public class ProductoController {
 
     private final ProductoRepository productoRepository;
+    private final ProductoMapper productoMapper;
 
-    public ProductoController(ProductoRepository productoRepository) {
+    public ProductoController(
+            ProductoRepository productoRepository,
+            ProductoMapper productoMapper) {
+
         this.productoRepository = productoRepository;
+        this.productoMapper = productoMapper;
     }
 
     @GetMapping
-    public List<Producto> listar() {
-        return productoRepository.findAll();
-    }
-
-    @PostMapping
-    public ResponseEntity<Producto> crear(@RequestBody Producto producto) {
-        return ResponseEntity.ok(productoRepository.save(producto));
+    public List<ProductoResponse> listar() {
+        return productoRepository.findAll()
+                .stream()
+                .map(productoMapper::toResponse)
+                .toList();
     }
 
     @GetMapping("/categoria/{categoriaId}")
-    public List<Producto> listarPorCategoria(@PathVariable Long categoriaId) {
-        return productoRepository.findByCategoriaId(categoriaId);
+    public List<ProductoResponse> listarPorCategoria(
+            @PathVariable Integer categoriaId) {
+
+        return productoRepository.findByCategoriaId(categoriaId)
+                .stream()
+                .map(productoMapper::toResponse)
+                .toList();
     }
 
     @GetMapping("/marca/{marcaId}")
-    public List<Producto> listarPorMarca(@PathVariable Long marcaId) {
-        return productoRepository.findByMarcaId(marcaId);
+    public List<ProductoResponse> listarPorMarca(
+            @PathVariable Integer marcaId) {
+
+        return productoRepository.findByMarcaId(marcaId)
+                .stream()
+                .map(productoMapper::toResponse)
+                .toList();
     }
 
     @GetMapping("/activos")
-    public List<Producto> listarActivos() {
-        return productoRepository.findByActivoTrue();
+    public List<ProductoResponse> listarActivos() {
+        return productoRepository.findByActivoTrue()
+                .stream()
+                .map(productoMapper::toResponse)
+                .toList();
     }
 }

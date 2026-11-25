@@ -9,9 +9,9 @@ import lombok.*;
 @Builder
 public class CategoriaResponse {
 
-    private Long id;
+    private Integer id;
 
     private String nombre;
 
-    private Boolean activo;
+    private String descripcion;
 }

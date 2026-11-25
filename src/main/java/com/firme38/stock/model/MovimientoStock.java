@@ -7,7 +7,7 @@ import lombok.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "movimientos_stock")
+@Table(name = "MovimientoStock")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -16,33 +16,32 @@ import java.time.LocalDateTime;
 public class MovimientoStock {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @Column(name = "IdMovimiento")
+    private Integer id;
 
-    @ManyToOne
-    @JoinColumn(name = "variante_producto_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "IdVariante", nullable = false)
     private VarianteProducto varianteProducto;
 
+    @Column(name = "IdUsuario", nullable = false)
+    private Integer usuarioId;
+
+    @Column(name = "Fecha", nullable = false)
+    private LocalDateTime fecha;
+
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 30)
+    @Column(name = "TipoMovimiento", nullable = false)
     private TipoMovimiento tipo;
 
-    @Column(nullable = false)
+    @Column(name = "Cantidad", nullable = false)
     private Integer cantidad;
 
-    @Column(name = "stock_anterior", nullable = false)
-    private Integer stockAnterior;
+    @Column(name = "IdCompra")
+    private Integer compraId;
 
-    @Column(name = "stock_posterior", nullable = false)
-    private Integer stockPosterior;
+    @Column(name = "IdVenta")
+    private Integer ventaId;
 
-    @Column(length = 255)
-    private String motivo;
-
-    @Column(length = 255)
+    @Column(name = "Observacion")
     private String observacion;
-
-    @Column(nullable = false)
-    @Builder.Default
-    private LocalDateTime fecha = LocalDateTime.now();
 }

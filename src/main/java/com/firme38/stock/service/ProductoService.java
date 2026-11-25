@@ -1,3 +1,4 @@
+
 package com.firme38.stock.service;
 
 import com.firme38.stock.model.Producto;
@@ -23,12 +24,13 @@ public class ProductoService {
         return productoRepository.findByActivoTrue();
     }
 
-    public Producto buscarPorId(Long id) {
+    public Producto buscarPorId(Integer id) {
         return productoRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Producto no encontrado"));
+                .orElseThrow(() ->
+                        new RuntimeException("Producto no encontrado"));
     }
 
-    public List<Producto> listarPorCategoria(Long categoriaId) {
+    public List<Producto> listarPorCategoria(Integer categoriaId) {
         return productoRepository.findByCategoriaId(categoriaId);
     }
 
@@ -36,7 +38,7 @@ public class ProductoService {
         return productoRepository.save(producto);
     }
 
-    public Producto actualizar(Long id, Producto datos) {
+    public Producto actualizar(Integer id, Producto datos) {
 
         Producto producto = buscarPorId(id);
 
@@ -49,7 +51,7 @@ public class ProductoService {
         return productoRepository.save(producto);
     }
 
-    public void eliminar(Long id) {
+    public void eliminar(Integer id) {
         Producto producto = buscarPorId(id);
         productoRepository.delete(producto);
     }

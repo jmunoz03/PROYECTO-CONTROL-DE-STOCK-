@@ -1,10 +1,11 @@
+
 package com.firme38.stock.model;
 
 import jakarta.persistence.*;
 import lombok.*;
 
 @Entity
-@Table(name = "marcas")
+@Table(name = "Marca")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -13,16 +14,9 @@ import lombok.*;
 public class Marca {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @Column(name = "IdMarca")
+    private Integer id;
 
-    @Column(nullable = false, unique = true, length = 100)
+    @Column(name = "Nombre", nullable = false, unique = true, length = 50)
     private String nombre;
-
-    @Column(length = 255)
-    private String descripcion;
-
-    @Column(nullable = false)
-    @Builder.Default
-    private Boolean activo = true;
 }

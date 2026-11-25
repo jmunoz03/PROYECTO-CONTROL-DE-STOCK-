@@ -4,15 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 @Entity
-@Table(
-        name = "categorias",
-        uniqueConstraints = {
-                @UniqueConstraint(
-                        name = "uk_categoria_nombre",
-                        columnNames = "nombre"
-                )
-        }
-)
+@Table(name = "Categoria")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -21,13 +13,12 @@ import lombok.*;
 public class Categoria {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @Column(name = "IdCategoria")
+    private Integer id;
 
-    @Column(nullable = false, length = 100)
+    @Column(name = "Nombre", nullable = false, length = 50)
     private String nombre;
 
-    @Builder.Default
-    @Column(nullable = false)
-    private Boolean activo = true;
+    @Column(name = "Descripcion", length = 200)
+    private String descripcion;
 }

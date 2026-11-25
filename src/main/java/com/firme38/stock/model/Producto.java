@@ -1,3 +1,4 @@
+
 package com.firme38.stock.model;
 
 import jakarta.persistence.*;
@@ -6,7 +7,7 @@ import lombok.*;
 import java.math.BigDecimal;
 
 @Entity
-@Table(name = "productos")
+@Table(name = "Producto")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -15,30 +16,26 @@ import java.math.BigDecimal;
 public class Producto {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @Column(name = "IdProducto")
+    private Integer id;
 
-    @Column(nullable = false, length = 150)
+    @Column(name = "Nombre", nullable = false, length = 100)
     private String nombre;
 
-    @Column(length = 255)
+    @Column(name = "Descripcion", length = 500)
     private String descripcion;
 
-    @Column(name = "precio_compra", nullable = false)
-    private BigDecimal precioCompra;
+    @Column(name = "PrecioBase", nullable = false, precision = 12, scale = 2)
+    private BigDecimal precioBase;
 
-    @Column(name = "precio_venta", nullable = false)
-    private BigDecimal precioVenta;
+    @Column(name = "Activo", nullable = false)
+    private Integer activo;
 
-    @ManyToOne
-    @JoinColumn(name = "categoria_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "IdCategoria", nullable = false)
     private Categoria categoria;
 
-    @ManyToOne
-    @JoinColumn(name = "marca_id")
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "IdMarca", nullable = false)
     private Marca marca;
-
-    @Column(nullable = false)
-    @Builder.Default
-    private Boolean activo = true;
 }

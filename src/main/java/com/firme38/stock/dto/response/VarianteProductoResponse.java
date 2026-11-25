@@ -1,12 +1,21 @@
+
 package com.firme38.stock.dto.response;
 
+import java.math.BigDecimal;
+
 public record VarianteProductoResponse(
-        Long id,
-        Long productoId,
+        Integer id,
+        Integer productoId,
         String productoNombre,
-        String talle,
+        Integer segmentoId,
+        String segmentoNombre,
+        Integer talleId,
+        String talleDescripcion,
+        Integer colorId,
+        String colorNombre,
+        String sku,
+        BigDecimal precioVenta,
         Integer stockActual,
-        Integer stockMinimo,
-        Boolean activo
+        Integer stockMinimo
 ) {
 }

@@ -5,8 +5,8 @@ import com.firme38.stock.model.enums.TipoMovimiento;
 import java.time.LocalDateTime;
 
 public record MovimientoStockResponse(
-        Long id,
-        Long varianteProductoId,
+        Integer id,
+        Integer varianteProductoId,
         String productoNombre,
         String talle,
         TipoMovimiento tipo,

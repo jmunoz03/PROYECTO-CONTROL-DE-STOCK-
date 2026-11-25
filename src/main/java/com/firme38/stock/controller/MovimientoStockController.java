@@ -1,12 +1,11 @@
+
 package com.firme38.stock.controller;
 
-import com.firme38.stock.dto.request.MovimientoStockRequest;
+import com.firme38.stock.dto.request.AjusteStockRequest;
 import com.firme38.stock.dto.response.MovimientoStockResponse;
 import com.firme38.stock.mapper.MovimientoStockMapper;
 import com.firme38.stock.model.MovimientoStock;
 import com.firme38.stock.service.MovimientoStockService;
-import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -22,14 +21,12 @@ public class MovimientoStockController {
     public MovimientoStockController(
             MovimientoStockService movimientoStockService,
             MovimientoStockMapper movimientoStockMapper) {
-
         this.movimientoStockService = movimientoStockService;
         this.movimientoStockMapper = movimientoStockMapper;
     }
 
     @GetMapping
     public ResponseEntity<List<MovimientoStockResponse>> listarTodos() {
-
         List<MovimientoStockResponse> movimientos =
                 movimientoStockService.listarTodos()
                         .stream()
@@ -39,9 +36,9 @@ public class MovimientoStockController {
         return ResponseEntity.ok(movimientos);
     }
 
-    @GetMapping("/{id}")
+    @GetMapping("/{id:\\d+}")
     public ResponseEntity<MovimientoStockResponse> buscarPorId(
-            @PathVariable Long id) {
+            @PathVariable Integer id) {
 
         MovimientoStock movimiento =
                 movimientoStockService.buscarPorId(id);
@@ -53,7 +50,7 @@ public class MovimientoStockController {
 
     @GetMapping("/variante/{varianteProductoId}")
     public ResponseEntity<List<MovimientoStockResponse>> listarPorVariante(
-            @PathVariable Long varianteProductoId) {
+            @PathVariable Integer varianteProductoId) {
 
         List<MovimientoStockResponse> movimientos =
                 movimientoStockService
@@ -65,29 +62,14 @@ public class MovimientoStockController {
         return ResponseEntity.ok(movimientos);
     }
 
-    @PostMapping
-    public ResponseEntity<MovimientoStockResponse> registrarMovimiento(
-            @Valid @RequestBody MovimientoStockRequest request) {
+    @PostMapping("/ajustar")
+    public ResponseEntity<String> ajustarStock(
+            @RequestBody AjusteStockRequest request) {
 
-        MovimientoStock movimiento =
-                movimientoStockService.registrarMovimiento(
-                        request.varianteProductoId(),
-                        request.tipo(),
-                        request.cantidad(),
-                        request.observacion()
-                );
+        movimientoStockService.ajustarStock(request);
 
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(movimientoStockMapper.toResponse(movimiento));
-    }
-
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> eliminar(
-            @PathVariable Long id) {
-
-        movimientoStockService.eliminar(id);
-
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.ok(
+                "Ajuste de stock realizado correctamente"
+        );
     }
 }

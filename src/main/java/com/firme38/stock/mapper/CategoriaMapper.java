@@ -11,7 +11,7 @@ public class CategoriaMapper {
     public Categoria toEntity(CategoriaRequest request) {
         return Categoria.builder()
                 .nombre(request.getNombre())
-                .activo(true)
+                .descripcion(request.getDescripcion())
                 .build();
     }
 
@@ -19,7 +19,7 @@ public class CategoriaMapper {
         return CategoriaResponse.builder()
                 .id(categoria.getId())
                 .nombre(categoria.getNombre())
-                .activo(categoria.getActivo())
+                .descripcion(categoria.getDescripcion())
                 .build();
     }
 }
