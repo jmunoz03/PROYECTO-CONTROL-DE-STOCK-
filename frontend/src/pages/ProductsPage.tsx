@@ -1,12 +1,16 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Package, Plus, Search, X, Eye, Filter } from 'lucide-react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { AlertCircle, CheckCircle2, Eye, Filter, Package, Plus, Search, X } from 'lucide-react'
 import { Header } from '../components/layout/Header'
 import { Panel } from '../components/ui/Panel'
 import { EmptyState } from '../components/ui/EmptyState'
 import { StatusBadge } from '../components/ui/StatusBadge'
-import { getCategorias, getMarcas, getProductos, getVariantesByProducto } from '../services/productService'
+import { VariantFormModal } from '../components/VariantFormModal'
+import { createProducto, getCategorias, getMarcas, getProductos, getVariantesByProducto } from '../services/productService'
+import { createVariante, getColores, getSegmentos, getTalles } from '../services/variantService'
 import { formatCurrency } from '../utils/format'
-import type { CategoriaResponse, MarcaResponse, ProductoResponse, VarianteProductoResponse } from '../types'
+import type { CategoriaResponse, ColorResponse, MarcaResponse, ProductoResponse, SegmentoResponse, TalleResponse, VarianteProductoRequest, VarianteProductoResponse } from '../types'
+
+type Notice = { type: 'success' | 'error'; text: string } | null
 
 function isActive(value: number | boolean): boolean {
   return value === true || value === 1
@@ -18,6 +22,7 @@ export function ProductsPage() {
   const [marcas, setMarcas] = useState<MarcaResponse[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<Notice>(null)
 
   const [search, setSearch] = useState('')
   const [categoriaId, setCategoriaId] = useState('')
@@ -28,20 +33,49 @@ export function ProductsPage() {
   const [loadingVariantes, setLoadingVariantes] = useState(false)
   const [variantesError, setVariantesError] = useState<string | null>(null)
 
+  const [createOpen, setCreateOpen] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [createError, setCreateError] = useState<string | null>(null)
+  const [nombre, setNombre] = useState('')
+  const [descripcion, setDescripcion] = useState('')
+  const [createCategoriaId, setCreateCategoriaId] = useState('')
+  const [createMarcaId, setCreateMarcaId] = useState('')
+  const [precioBase, setPrecioBase] = useState('')
+  const [activo, setActivo] = useState(true)
+
+  const [segmentos, setSegmentos] = useState<SegmentoResponse[]>([])
+  const [talles, setTalles] = useState<TalleResponse[]>([])
+  const [colores, setColores] = useState<ColorResponse[]>([])
+  const [variantModalOpen, setVariantModalOpen] = useState(false)
+  const [savingVariant, setSavingVariant] = useState(false)
+  const [variantSaveError, setVariantSaveError] = useState<string | null>(null)
+
+  async function loadProductos() {
+    const data = await getProductos()
+    setProductos(data)
+    return data
+  }
+
   useEffect(() => {
     let active = true
     ;(async () => {
       try {
         setLoading(true)
-        const [prods, cats, marcasRes] = await Promise.all([
+        const [prods, cats, marcasRes, segs, tals, cols] = await Promise.all([
           getProductos(),
           getCategorias(),
           getMarcas(),
+          getSegmentos(),
+          getTalles(),
+          getColores(),
         ])
         if (!active) return
         setProductos(prods)
         setCategorias(cats)
         setMarcas(marcasRes)
+        setSegmentos(segs)
+        setTalles(tals)
+        setColores(cols)
         setError(null)
       } catch (e) {
         if (active) setError(e instanceof Error ? e.message : 'No se pudieron cargar los productos')
@@ -79,7 +113,7 @@ export function ProductsPage() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
     return productos.filter((p) => {
-      const matchName = !q || p.nombre.toLowerCase().includes(q)
+      const matchName = !q || p.nombre.toLowerCase().includes(q) || (p.descripcion ?? '').toLowerCase().includes(q)
       const matchCat = !categoriaId || String(p.categoriaId ?? '') === categoriaId
       const matchMarca = !marcaId || String(p.marcaId ?? '') === marcaId
       return matchName && matchCat && matchMarca
@@ -94,13 +128,122 @@ export function ProductsPage() {
     setMarcaId('')
   }
 
+  function resetCreateForm() {
+    setNombre('')
+    setDescripcion('')
+    setCreateCategoriaId('')
+    setCreateMarcaId('')
+    setPrecioBase('')
+    setActivo(true)
+    setCreateError(null)
+  }
+
+  function openCreate() {
+    resetCreateForm()
+    setNotice(null)
+    setCreateOpen(true)
+  }
+
+  function closeCreate() {
+    if (creating) return
+    setCreateOpen(false)
+    setCreateError(null)
+  }
+
+  async function onCreate(e: FormEvent) {
+    e.preventDefault()
+    if (creating) return
+    setCreateError(null)
+    setNotice(null)
+
+    const nombreNormalizado = nombre.trim()
+    const descripcionNormalizada = descripcion.trim()
+    const precioNormalizado = precioBase.trim().replace(',', '.')
+
+    if (!nombreNormalizado) {
+      setCreateError('El nombre es obligatorio.')
+      return
+    }
+    if (nombreNormalizado.length > 100) {
+      setCreateError('El nombre no puede superar los 100 caracteres.')
+      return
+    }
+    if (descripcionNormalizada.length > 500) {
+      setCreateError('La descripción no puede superar los 500 caracteres.')
+      return
+    }
+    if (!createCategoriaId) {
+      setCreateError('La categoría es obligatoria.')
+      return
+    }
+    if (!createMarcaId) {
+      setCreateError('La marca es obligatoria.')
+      return
+    }
+    if (!precioNormalizado) {
+      setCreateError('El precio base es obligatorio.')
+      return
+    }
+    const precio = Number(precioNormalizado)
+    if (!Number.isFinite(precio) || precio < 0) {
+      setCreateError('El precio base debe ser un número mayor o igual a 0.')
+      return
+    }
+
+    try {
+      setCreating(true)
+      const creado = await createProducto({
+        nombre: nombreNormalizado,
+        descripcion: descripcionNormalizada || null,
+        categoriaId: Number(createCategoriaId),
+        marcaId: Number(createMarcaId),
+        precioBase: precio,
+        activo,
+      })
+      await loadProductos()
+      setCreateOpen(false)
+      resetCreateForm()
+      setNotice({ type: 'success', text: `Producto creado correctamente: ${creado.nombre} (ID ${creado.id}).` })
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'No se pudo crear el producto.'
+      setCreateError(message)
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  async function handleCreateVariant(request: VarianteProductoRequest) {
+    try {
+      setSavingVariant(true)
+      setVariantSaveError(null)
+      const created = await createVariante(request)
+      if (selected) {
+        const vars = await getVariantesByProducto(selected.id)
+        setVariantes(vars)
+      }
+      setVariantModalOpen(false)
+      setNotice({ type: 'success', text: `Variante creada: ${created.sku} (ID ${created.id}).` })
+    } catch (e) {
+      setVariantSaveError(e instanceof Error ? e.message : 'No se pudo crear la variante.')
+    } finally {
+      setSavingVariant(false)
+    }
+  }
+
   return (
     <>
       <Header title="Productos" subtitle="Administración del catálogo de productos Firme38" />
       <main className="p-6 lg:p-8 space-y-6">
         {error && (
           <div className="rounded-xl border border-red-200 bg-red-50 text-red-700 px-4 py-3 text-sm">
-            No se pudo cargar el módulo de productos: {error}. Verificá que el backend de pruebas esté activo en el puerto 8081 (SIAM_TEST).
+            No se pudo cargar el módulo de productos: {error}
+          </div>
+        )}
+
+        {notice && (
+          <div className={`rounded-xl border px-4 py-3 text-sm flex items-start gap-2 ${notice.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-red-50 border-red-200 text-red-700'}`}>
+            {notice.type === 'success' ? <CheckCircle2 size={16} className="mt-0.5 shrink-0" /> : <AlertCircle size={16} className="mt-0.5 shrink-0" />}
+            <span>{notice.text}</span>
           </div>
         )}
 
@@ -110,9 +253,8 @@ export function ProductsPage() {
           action={
             <button
               type="button"
-              disabled
-              title="Disponible en una próxima etapa"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[var(--firme-primary)] text-white text-sm font-medium opacity-60 cursor-not-allowed"
+              onClick={openCreate}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[var(--firme-primary)] text-white text-sm font-medium hover:opacity-95"
             >
               <Plus size={16} />
               Nuevo producto
@@ -222,6 +364,122 @@ export function ProductsPage() {
           </div>
         </Panel>
 
+        {createOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/35" onClick={closeCreate}>
+            <div className="w-full max-w-2xl bg-white rounded-2xl border border-[var(--firme-border)] shadow-xl max-h-[90vh] overflow-hidden" onClick={(e) => e.stopPropagation()}>
+              <div className="px-5 py-4 border-b border-[var(--firme-border)] flex items-start justify-between gap-4">
+                <div>
+                  <h3 className="text-lg font-semibold text-[var(--firme-text)]">Nuevo producto</h3>
+                  <p className="text-sm text-[var(--firme-muted)]">Completá los datos para dar de alta un producto.</p>
+                </div>
+                <button type="button" onClick={closeCreate} disabled={creating} className="p-2 rounded-lg hover:bg-[var(--firme-bg-soft)] text-[var(--firme-muted)] disabled:opacity-50">
+                  <X size={18} />
+                </button>
+              </div>
+              <form className="p-5 overflow-auto max-h-[calc(90vh-140px)] space-y-4" onSubmit={onCreate}>
+                {createError && (
+                  <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700 flex items-start gap-2">
+                    <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                    <span>{createError}</span>
+                  </div>
+                )}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <label className="sm:col-span-2 text-sm">
+                    <span className="block mb-1.5 font-medium text-[var(--firme-text)]">Nombre <span className="text-red-500">*</span></span>
+                    <input
+                      value={nombre}
+                      onChange={(e) => setNombre(e.target.value)}
+                      maxLength={100}
+                      required
+                      placeholder="Ej: Remera Oversize"
+                      className="w-full px-3 py-2.5 rounded-lg border border-[var(--firme-border)] bg-white text-sm outline-none focus:ring-2 focus:ring-[var(--firme-primary-soft)]"
+                    />
+                  </label>
+                  <label className="sm:col-span-2 text-sm">
+                    <span className="block mb-1.5 font-medium text-[var(--firme-text)]">Descripción</span>
+                    <textarea
+                      value={descripcion}
+                      onChange={(e) => setDescripcion(e.target.value)}
+                      maxLength={500}
+                      rows={3}
+                      placeholder="Descripción opcional del producto"
+                      className="w-full px-3 py-2.5 rounded-lg border border-[var(--firme-border)] bg-white text-sm outline-none focus:ring-2 focus:ring-[var(--firme-primary-soft)] resize-y"
+                    />
+                  </label>
+                  <label className="text-sm">
+                    <span className="block mb-1.5 font-medium text-[var(--firme-text)]">Categoría <span className="text-red-500">*</span></span>
+                    <select
+                      value={createCategoriaId}
+                      onChange={(e) => setCreateCategoriaId(e.target.value)}
+                      required
+                      className="w-full px-3 py-2.5 rounded-lg border border-[var(--firme-border)] bg-white text-sm outline-none focus:ring-2 focus:ring-[var(--firme-primary-soft)]"
+                    >
+                      <option value="">Seleccionar categoría</option>
+                      {categorias.map((c) => <option key={c.id} value={String(c.id)}>{c.nombre}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-sm">
+                    <span className="block mb-1.5 font-medium text-[var(--firme-text)]">Marca <span className="text-red-500">*</span></span>
+                    <select
+                      value={createMarcaId}
+                      onChange={(e) => setCreateMarcaId(e.target.value)}
+                      required
+                      className="w-full px-3 py-2.5 rounded-lg border border-[var(--firme-border)] bg-white text-sm outline-none focus:ring-2 focus:ring-[var(--firme-primary-soft)]"
+                    >
+                      <option value="">Seleccionar marca</option>
+                      {marcas.map((m) => <option key={m.id} value={String(m.id)}>{m.nombre}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-sm">
+                    <span className="block mb-1.5 font-medium text-[var(--firme-text)]">Precio base <span className="text-red-500">*</span></span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputMode="decimal"
+                      value={precioBase}
+                      onChange={(e) => setPrecioBase(e.target.value)}
+                      required
+                      placeholder="0.00"
+                      className="w-full px-3 py-2.5 rounded-lg border border-[var(--firme-border)] bg-white text-sm outline-none focus:ring-2 focus:ring-[var(--firme-primary-soft)]"
+                    />
+                  </label>
+                  <label className="text-sm flex items-center gap-3 sm:mt-7">
+                    <input
+                      type="checkbox"
+                      checked={activo}
+                      onChange={(e) => setActivo(e.target.checked)}
+                      className="h-4 w-4 rounded border-[var(--firme-border)]"
+                    />
+                    <span className="font-medium text-[var(--firme-text)]">Producto activo</span>
+                  </label>
+                </div>
+                <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2 border-t border-[var(--firme-border)]">
+                  <button type="button" onClick={closeCreate} disabled={creating} className="px-4 py-2.5 rounded-lg border border-[var(--firme-border)] text-sm font-medium hover:bg-[var(--firme-bg-soft)] disabled:opacity-50">
+                    Cancelar
+                  </button>
+                  <button type="submit" disabled={creating} className="inline-flex items-center justify-center px-4 py-2.5 rounded-lg bg-[var(--firme-primary)] text-white text-sm font-medium hover:opacity-95 disabled:opacity-60">
+                    {creating ? 'Guardando...' : 'Crear producto'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        <VariantFormModal
+          open={variantModalOpen && !!selected}
+          onClose={() => { if (!savingVariant) { setVariantModalOpen(false); setVariantSaveError(null) } }}
+          onSubmit={handleCreateVariant}
+          saving={savingVariant}
+          error={variantSaveError}
+          productos={productos}
+          segmentos={segmentos}
+          talles={talles}
+          colores={colores}
+          initialProductoId={selected?.id ?? null}
+        />
+
         {selected && (
           <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onClick={() => setSelected(null)}>
             <div className="w-full max-w-2xl bg-white h-full shadow-2xl border-l border-[var(--firme-border)] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
@@ -242,13 +500,22 @@ export function ProductsPage() {
                   <div><p className="text-[var(--firme-muted)]">Categoría</p><p className="font-medium">{selected.categoriaNombre || '-'}</p></div>
                   <div><p className="text-[var(--firme-muted)]">Marca</p><p className="font-medium">{selected.marcaNombre || '-'}</p></div>
                   <div className="col-span-2"><p className="text-[var(--firme-muted)]">Descripción</p><p className="font-medium">{selected.descripcion || 'Sin descripción'}</p></div>
-                  <div className="col-span-2"><p className="text-[var(--firme-muted)]">Precio de venta (producto)</p><p className="font-medium">No disponible en DTO de producto; ver precios por variante.</p></div>
+                  <div className="col-span-2"><p className="text-[var(--firme-muted)]">Precio base</p><p className="font-medium">{selected.precioBase != null ? formatCurrency(Number(selected.precioBase)) : 'No disponible'}</p></div>
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <h3 className="text-sm font-semibold text-[var(--firme-text)]">Variantes asociadas</h3>
-                    <span className="text-xs text-[var(--firme-muted)]">/api/variantes/producto/{selected.id}</span>
+                  <div className="flex items-center justify-between mb-3 gap-3">
+                    <div>
+                      <h3 className="text-sm font-semibold text-[var(--firme-text)]">Variantes asociadas</h3>
+                      <span className="text-xs text-[var(--firme-muted)]">/api/variantes/producto/{selected.id}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => { setVariantSaveError(null); setVariantModalOpen(true) }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--firme-primary)] text-white text-xs font-medium hover:opacity-95"
+                    >
+                      <Plus size={14} /> Agregar variante
+                    </button>
                   </div>
                   {loadingVariantes ? (
                     <div className="text-sm text-[var(--firme-muted)]">Cargando variantes...</div>

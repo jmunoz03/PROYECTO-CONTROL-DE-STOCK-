@@ -68,3 +68,28 @@ export async function apiPost<T>(path: string, payload?: unknown, init?: Request
 
   return body as T
 }
+
+export async function apiPut<T>(path: string, payload?: unknown, init?: RequestInit): Promise<T> {
+  const url = `${env.apiBaseUrl}${path}`
+  const response = await fetch(url, {
+    ...init,
+    method: 'PUT',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      ...(init?.headers ?? {}),
+    },
+    body: payload === undefined ? undefined : JSON.stringify(payload),
+  })
+
+  const body = await parseBody(response)
+  if (!response.ok) {
+    const message =
+      typeof body === 'string' && body.trim()
+        ? body
+        : `Error HTTP ${response.status} al actualizar ${path}`
+    throw new ApiError(message, response.status, body)
+  }
+
+  return body as T
+}

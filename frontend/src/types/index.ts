@@ -13,11 +13,21 @@ export interface ProductoResponse {
   id: number
   nombre: string
   descripcion?: string | null
+  precioBase?: number | string | null
   categoriaId?: number | null
   categoriaNombre?: string | null
   marcaId?: number | null
   marcaNombre?: string | null
   activo: number | boolean
+}
+
+export interface ProductoRequest {
+  nombre: string
+  descripcion?: string | null
+  categoriaId: number
+  marcaId: number
+  precioBase: number
+  activo: boolean
 }
 
 export interface VarianteProductoResponse {
@@ -36,6 +46,31 @@ export interface VarianteProductoResponse {
   stockMinimo: number
 }
 
+export interface VarianteProductoRequest {
+  productoId: number
+  segmentoId: number
+  talleId: number
+  colorId: number
+  sku: string
+  precioVenta: number
+  stockMinimo: number
+}
+
+export interface SegmentoResponse {
+  id: number
+  nombre: string
+}
+
+export interface TalleResponse {
+  id: number
+  descripcion: string
+}
+
+export interface ColorResponse {
+  id: number
+  nombre: string
+}
+
 export type TipoMovimiento = 'ENTRADA' | 'SALIDA' | 'AJUSTE' | 'VENTA' | 'DEVOLUCION'
 
 export interface MovimientoStockResponse {
@@ -47,6 +82,13 @@ export interface MovimientoStockResponse {
   cantidad: number
   observacion?: string | null
   fecha: string
+}
+
+export interface AjusteStockRequest {
+  varianteId: number
+  nuevaCantidad: number
+  usuarioId: number
+  observacion: string
 }
 
 export interface DetalleCompraResponse {
@@ -65,6 +107,23 @@ export interface CompraResponse {
   total: number
   estado: string
   detalles: DetalleCompraResponse[]
+}
+
+export interface DetalleCompraRequest {
+  varianteId: number
+  cantidad: number
+  costoUnitario: number
+}
+
+export interface RegistrarCompraRequest {
+  proveedorId: number
+  usuarioId: number
+  nroComprobante?: string | null
+  detalles: DetalleCompraRequest[]
+}
+
+export interface RecibirCompraRequest {
+  usuarioId: number
 }
 
 export interface DetalleVentaResponse {

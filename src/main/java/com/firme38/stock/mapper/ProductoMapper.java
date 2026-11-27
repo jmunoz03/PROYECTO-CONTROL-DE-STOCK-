@@ -13,6 +13,7 @@ public class ProductoMapper {
                 producto.getId(),
                 producto.getNombre(),
                 producto.getDescripcion(),
+                producto.getPrecioBase(),
                 producto.getCategoria().getId(),
                 producto.getCategoria().getNombre(),
                 producto.getMarca() != null

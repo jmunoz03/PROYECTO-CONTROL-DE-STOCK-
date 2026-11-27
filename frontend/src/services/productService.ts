@@ -1,5 +1,5 @@
-import { apiGet } from './apiClient'
-import type { CategoriaResponse, MarcaResponse, ProductoResponse, VarianteProductoResponse } from '../types'
+import { apiGet, apiPost } from './apiClient'
+import type { CategoriaResponse, MarcaResponse, ProductoRequest, ProductoResponse, VarianteProductoResponse } from '../types'
 
 export function getProductos(): Promise<ProductoResponse[]> {
   return apiGet<ProductoResponse[]>('/productos')
@@ -27,4 +27,8 @@ export function getMarcas(): Promise<MarcaResponse[]> {
 
 export function getVariantesByProducto(productoId: number): Promise<VarianteProductoResponse[]> {
   return apiGet<VarianteProductoResponse[]>(`/api/variantes/producto/${productoId}`)
+}
+
+export function createProducto(request: ProductoRequest): Promise<ProductoResponse> {
+  return apiPost<ProductoResponse>('/productos', request)
 }
