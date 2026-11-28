@@ -1,4 +1,5 @@
 import { env } from '../config/env'
+import { clearStoredAuth, getToken } from './authStorage'
 
 export class ApiError extends Error {
   status: number
@@ -21,19 +22,34 @@ async function parseBody(response: Response): Promise<unknown> {
   return text || null
 }
 
-export async function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
+function authHeaders(): Record<string, string> {
+  const token = getToken()
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
+
+function handleUnauthorized(path: string) {
+  if (path.includes('/api/auth/login')) return
+  clearStoredAuth()
+  window.dispatchEvent(new Event('firme38:unauthorized'))
+  if (window.location.pathname !== '/login') {
+    window.location.assign('/login')
+  }
+}
+
+async function request<T>(path: string, init: RequestInit): Promise<T> {
   const url = `${env.apiBaseUrl}${path}`
   const response = await fetch(url, {
     ...init,
-    method: 'GET',
     headers: {
       Accept: 'application/json',
-      ...(init?.headers ?? {}),
+      ...authHeaders(),
+      ...(init.headers ?? {}),
     },
   })
 
   const body = await parseBody(response)
   if (!response.ok) {
+    if (response.status === 401) handleUnauthorized(path)
     const message =
       typeof body === 'string' && body.trim()
         ? body
@@ -44,52 +60,33 @@ export async function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T
 }
 
+export async function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
+  return request<T>(path, { ...init, method: 'GET' })
+}
+
 export async function apiPost<T>(path: string, payload?: unknown, init?: RequestInit): Promise<T> {
-  const url = `${env.apiBaseUrl}${path}`
-  const response = await fetch(url, {
+  return request<T>(path, {
     ...init,
     method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
+    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
     body: payload === undefined ? undefined : JSON.stringify(payload),
   })
-
-  const body = await parseBody(response)
-  if (!response.ok) {
-    const message =
-      typeof body === 'string' && body.trim()
-        ? body
-        : `Error HTTP ${response.status} al enviar ${path}`
-    throw new ApiError(message, response.status, body)
-  }
-
-  return body as T
 }
 
 export async function apiPut<T>(path: string, payload?: unknown, init?: RequestInit): Promise<T> {
-  const url = `${env.apiBaseUrl}${path}`
-  const response = await fetch(url, {
+  return request<T>(path, {
     ...init,
     method: 'PUT',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
+    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
     body: payload === undefined ? undefined : JSON.stringify(payload),
   })
+}
 
-  const body = await parseBody(response)
-  if (!response.ok) {
-    const message =
-      typeof body === 'string' && body.trim()
-        ? body
-        : `Error HTTP ${response.status} al actualizar ${path}`
-    throw new ApiError(message, response.status, body)
-  }
-
-  return body as T
+export async function apiPatch<T>(path: string, payload?: unknown, init?: RequestInit): Promise<T> {
+  return request<T>(path, {
+    ...init,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+    body: payload === undefined ? undefined : JSON.stringify(payload),
+  })
 }

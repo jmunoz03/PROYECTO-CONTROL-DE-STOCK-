@@ -19,4 +19,7 @@ public class Marca {
 
     @Column(name = "Nombre", nullable = false, unique = true, length = 50)
     private String nombre;
+
+    @Column(name = "Activo", nullable = false)
+    private Integer activo;
 }

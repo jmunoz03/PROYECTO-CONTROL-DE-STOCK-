@@ -6,6 +6,8 @@ public record ProveedorResponse(
         String cuit,
         String telefono,
         String email,
-        String direccion
+        String direccion,
+        Integer activo,
+        Long cantidadCompras
 ) {
 }

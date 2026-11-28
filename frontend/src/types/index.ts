@@ -2,11 +2,32 @@ export interface CategoriaResponse {
   id: number
   nombre: string
   descripcion?: string | null
+  activo: number
+  cantidadProductos: number
+}
+
+export interface CategoriaRequest {
+  nombre: string
+  descripcion?: string | null
+}
+
+export interface CategoriaEstadoRequest {
+  activo: number
 }
 
 export interface MarcaResponse {
   id: number
   nombre: string
+  activo: number
+  cantidadProductos: number
+}
+
+export interface MarcaRequest {
+  nombre: string
+}
+
+export interface MarcaEstadoRequest {
+  activo: number
 }
 
 export interface ProductoResponse {
@@ -156,6 +177,23 @@ export interface ClienteResponse {
   nombre: string
   apellido: string
   dni: string
+  email?: string | null
+  telefono?: string | null
+  direccion?: string | null
+  activo: number
+}
+
+export interface ClienteRequest {
+  nombre: string
+  apellido: string
+  dni: string
+  email?: string | null
+  telefono?: string | null
+  direccion?: string | null
+}
+
+export interface ClienteEstadoRequest {
+  activo: number
 }
 
 export interface UsuarioResponse {
@@ -163,8 +201,33 @@ export interface UsuarioResponse {
   nombreUsuario: string
   nombre: string
   apellido: string
+  email: string
   rol: string
+  idRol: number
   activo: number
+}
+
+export interface RolResponse {
+  id: number
+  nombre: string
+  descripcion?: string | null
+}
+
+export interface UsuarioRequest {
+  nombreUsuario: string
+  email: string
+  nombre: string
+  apellido: string
+  idRol: number
+  contrasena?: string
+}
+
+export interface UsuarioEstadoRequest {
+  activo: number
+}
+
+export interface ResetContrasenaRequest {
+  nuevaContrasena: string
 }
 
 export interface ProveedorResponse {
@@ -174,6 +237,20 @@ export interface ProveedorResponse {
   telefono?: string | null
   email?: string | null
   direccion?: string | null
+  activo: number
+  cantidadCompras: number
+}
+
+export interface ProveedorRequest {
+  razonSocial: string
+  cuit: string
+  telefono?: string | null
+  email?: string | null
+  direccion?: string | null
+}
+
+export interface ProveedorEstadoRequest {
+  activo: number
 }
 
 export interface RegistrarVentaRequest {

@@ -290,7 +290,7 @@ export function SalesPage() {
                 <span className="text-[var(--firme-muted)]">Cliente *</span>
                 <select value={clienteId} onChange={e => setClienteId(e.target.value)} className="mt-1 w-full px-3 py-2.5 rounded-lg border border-[var(--firme-border)] bg-white">
                   <option value="">Seleccionar cliente</option>
-                  {clientes.map(c => <option key={c.id} value={String(c.id)}>{c.apellido}, {c.nombre} (DNI {c.dni})</option>)}
+                  {clientes.filter(c => Number(c.activo) === 1).map(c => <option key={c.id} value={String(c.id)}>{c.apellido}, {c.nombre} (DNI {c.dni})</option>)}
                 </select>
               </label>
               <label className="text-sm">

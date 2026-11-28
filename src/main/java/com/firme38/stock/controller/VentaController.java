@@ -5,6 +5,7 @@ import com.firme38.stock.dto.request.RegistrarVentaRequest;
 import com.firme38.stock.dto.response.VentaResponse;
 import com.firme38.stock.service.VentaService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -20,6 +21,7 @@ public class VentaController {
     }
 
     @PostMapping("/registrar")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','VENDEDOR')")
     public ResponseEntity<String> registrarVenta(
             @RequestBody RegistrarVentaRequest request) {
 
@@ -29,6 +31,7 @@ public class VentaController {
     }
 
     @PostMapping("/{id}/anular")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public ResponseEntity<String> anularVenta(
             @PathVariable Integer id,
             @RequestBody AnularVentaRequest request) {
@@ -40,11 +43,13 @@ public class VentaController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','VENDEDOR','CONSULTA')")
     public ResponseEntity<List<VentaResponse>> listarVentas() {
         return ResponseEntity.ok(ventaService.listarVentas());
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','VENDEDOR','CONSULTA')")
     public ResponseEntity<VentaResponse> obtenerPorId(@PathVariable Integer id) {
         return ResponseEntity.ok(ventaService.obtenerPorId(id));
     }

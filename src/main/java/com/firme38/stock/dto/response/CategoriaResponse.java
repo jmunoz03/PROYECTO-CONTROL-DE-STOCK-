@@ -14,4 +14,8 @@ public class CategoriaResponse {
     private String nombre;
 
     private String descripcion;
+
+    private Integer activo;
+
+    private Long cantidadProductos;
 }

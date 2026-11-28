@@ -84,10 +84,16 @@ public class ProductoService {
             throw new IllegalArgumentException("El precio base debe ser mayor o igual a 0");
         }
 
-        categoriaRepository.findById(request.categoriaId())
+        Categoria categoria = categoriaRepository.findById(request.categoriaId())
                 .orElseThrow(() -> new IllegalArgumentException("La categoría indicada no existe"));
-        marcaRepository.findById(request.marcaId())
+        if (categoria.getActivo() == null || categoria.getActivo() != 1) {
+            throw new IllegalArgumentException("La categoría indicada está inactiva y no puede utilizarse en nuevos productos");
+        }
+        Marca marca = marcaRepository.findById(request.marcaId())
                 .orElseThrow(() -> new IllegalArgumentException("La marca indicada no existe"));
+        if (marca.getActivo() == null || marca.getActivo() != 1) {
+            throw new IllegalArgumentException("La marca indicada está inactiva y no puede utilizarse en nuevos productos");
+        }
 
         Integer activo = Boolean.FALSE.equals(request.activo()) ? 0 : 1;
         Integer nuevoId = ejecutarSpCrearProducto(nombre, descripcion, request.precioBase(), request.categoriaId(), request.marcaId(), activo);

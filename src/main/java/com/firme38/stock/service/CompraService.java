@@ -38,6 +38,16 @@ public class CompraService {
         if (request.proveedorId() == null || request.proveedorId() <= 0) {
             throw new IllegalArgumentException("El proveedor es obligatorio");
         }
+        Integer provActivo = jdbcTemplate.query(
+                "SELECT Activo FROM dbo.Proveedor WHERE IdProveedor = ?",
+                rs -> rs.next() ? rs.getInt("Activo") : null,
+                request.proveedorId());
+        if (provActivo == null) {
+            throw new IllegalArgumentException("El proveedor especificado no existe");
+        }
+        if (provActivo != 1) {
+            throw new IllegalArgumentException("El proveedor indicado está inactivo y no puede utilizarse en nuevas compras");
+        }
 
         if (request.usuarioId() == null || request.usuarioId() <= 0) {
             throw new IllegalArgumentException("El usuario es obligatorio");

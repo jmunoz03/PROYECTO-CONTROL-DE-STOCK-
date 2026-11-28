@@ -10,6 +10,7 @@ import com.firme38.stock.service.ProductoService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -33,6 +34,7 @@ public class ProductoController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','VENDEDOR','ENCARGADOSTOCK','CONSULTA')")
     public List<ProductoResponse> listar() {
         return productoRepository.findAll()
                 .stream()
@@ -41,6 +43,7 @@ public class ProductoController {
     }
 
     @GetMapping("/categoria/{categoriaId}")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','VENDEDOR','ENCARGADOSTOCK','CONSULTA')")
     public List<ProductoResponse> listarPorCategoria(
             @PathVariable Integer categoriaId) {
 
@@ -51,6 +54,7 @@ public class ProductoController {
     }
 
     @GetMapping("/marca/{marcaId}")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','VENDEDOR','ENCARGADOSTOCK','CONSULTA')")
     public List<ProductoResponse> listarPorMarca(
             @PathVariable Integer marcaId) {
 
@@ -61,6 +65,7 @@ public class ProductoController {
     }
 
     @GetMapping("/activos")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','VENDEDOR','ENCARGADOSTOCK','CONSULTA')")
     public List<ProductoResponse> listarActivos() {
         return productoRepository.findByActivoTrue()
                 .stream()
@@ -69,6 +74,7 @@ public class ProductoController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','ENCARGADOSTOCK')")
     public ResponseEntity<ProductoResponse> crear(@Valid @RequestBody ProductoRequest request) {
         Producto creado = productoService.crear(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(productoMapper.toResponse(creado));

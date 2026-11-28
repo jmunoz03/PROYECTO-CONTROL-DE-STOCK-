@@ -30,4 +30,7 @@ public class Proveedor {
 
     @Column(name = "Direccion", length = 150)
     private String direccion;
+
+    @Column(name = "Activo", nullable = false)
+    private Integer activo;
 }

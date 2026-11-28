@@ -6,6 +6,7 @@ import com.firme38.stock.dto.response.CompraResponse;
 import com.firme38.stock.dto.response.MovimientoStockResponse;
 import com.firme38.stock.service.CompraService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -21,6 +22,7 @@ public class CompraController {
     }
 
     @PostMapping("/registrar")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','ENCARGADOSTOCK')")
     public ResponseEntity<String> registrarCompra(
             @RequestBody RegistrarCompraRequest request) {
 
@@ -29,6 +31,7 @@ public class CompraController {
     }
 
     @PostMapping("/{id}/recibir")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','ENCARGADOSTOCK')")
     public ResponseEntity<String> recibirCompra(
             @PathVariable Integer id,
             @RequestBody RecibirCompraRequest request) {
@@ -39,16 +42,19 @@ public class CompraController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','ENCARGADOSTOCK','CONSULTA')")
     public ResponseEntity<List<CompraResponse>> listarCompras() {
         return ResponseEntity.ok(compraService.listarCompras());
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','ENCARGADOSTOCK','CONSULTA')")
     public ResponseEntity<CompraResponse> obtenerPorId(@PathVariable Integer id) {
         return ResponseEntity.ok(compraService.obtenerPorId(id));
     }
 
     @GetMapping("/{id}/movimientos")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','ENCARGADOSTOCK','CONSULTA')")
     public ResponseEntity<List<MovimientoStockResponse>> listarMovimientos(@PathVariable Integer id) {
         return ResponseEntity.ok(compraService.listarMovimientosPorCompra(id));
     }

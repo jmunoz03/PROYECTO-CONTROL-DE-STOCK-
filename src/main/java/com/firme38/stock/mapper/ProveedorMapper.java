@@ -6,15 +6,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class ProveedorMapper {
-
-    public ProveedorResponse toResponse(Proveedor proveedor) {
-        return new ProveedorResponse(
-                proveedor.getId(),
-                proveedor.getRazonSocial(),
-                proveedor.getCuit(),
-                proveedor.getTelefono(),
-                proveedor.getEmail(),
-                proveedor.getDireccion()
-        );
+    public ProveedorResponse toResponse(Proveedor p) {
+        return new ProveedorResponse(p.getId(), p.getRazonSocial(), p.getCuit(), p.getTelefono(), p.getEmail(), p.getDireccion(), p.getActivo(), null);
     }
 }

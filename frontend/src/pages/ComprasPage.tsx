@@ -386,7 +386,7 @@ export function ComprasPage() {
                 <span className="text-[var(--firme-muted)]">Proveedor *</span>
                 <select value={proveedorId} onChange={e => setProveedorId(e.target.value)} className="mt-1 w-full px-3 py-2.5 rounded-lg border border-[var(--firme-border)] bg-white">
                   <option value="">Seleccionar proveedor</option>
-                  {proveedores.map(p => <option key={p.id} value={String(p.id)}>{p.razonSocial} ({p.cuit})</option>)}
+                  {proveedores.filter(p => Number(p.activo) === 1).map(p => <option key={p.id} value={String(p.id)}>{p.razonSocial} ({p.cuit})</option>)}
                 </select>
               </label>
               <label className="text-sm">

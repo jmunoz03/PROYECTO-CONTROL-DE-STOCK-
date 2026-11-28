@@ -1,4 +1,5 @@
 import { Bell, Search } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext'
 
 interface HeaderProps {
   title: string
@@ -6,6 +7,9 @@ interface HeaderProps {
 }
 
 export function Header({ title, subtitle }: HeaderProps) {
+  const { user } = useAuth()
+  const initials = user ? `${user.nombre?.[0] ?? ''}${user.apellido?.[0] ?? ''}`.toUpperCase() || 'U' : 'U'
+
   return (
     <header className="h-[72px] bg-white/80 backdrop-blur border-b border-[var(--firme-border)] px-6 lg:px-8 flex items-center justify-between sticky top-0 z-10">
       <div>
@@ -27,11 +31,11 @@ export function Header({ title, subtitle }: HeaderProps) {
         </button>
         <div className="flex items-center gap-3 pl-3 ml-1 border-l border-[var(--firme-border)]">
           <div className="text-right hidden sm:block">
-            <div className="text-sm font-medium text-[var(--firme-text)]">Usuario</div>
-            <div className="text-xs text-[var(--firme-muted)]">Administrador</div>
+            <div className="text-sm font-medium text-[var(--firme-text)]">{user ? `${user.nombre} ${user.apellido}` : 'Usuario'}</div>
+            <div className="text-xs text-[var(--firme-muted)]">{user?.rol ?? ''}</div>
           </div>
           <div className="h-10 w-10 rounded-full bg-[var(--firme-primary-soft)] text-[var(--firme-primary)] flex items-center justify-center font-semibold">
-            U
+            {initials}
           </div>
         </div>
       </div>

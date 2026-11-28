@@ -21,4 +21,7 @@ public class Categoria {
 
     @Column(name = "Descripcion", length = 200)
     private String descripcion;
+
+    @Column(name = "Activo", nullable = false)
+    private Integer activo;
 }

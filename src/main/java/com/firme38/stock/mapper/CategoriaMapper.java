@@ -12,14 +12,21 @@ public class CategoriaMapper {
         return Categoria.builder()
                 .nombre(request.getNombre())
                 .descripcion(request.getDescripcion())
+                .activo(1)
                 .build();
     }
 
     public CategoriaResponse toResponse(Categoria categoria) {
+        return toResponse(categoria, null);
+    }
+
+    public CategoriaResponse toResponse(Categoria categoria, Long cantidadProductos) {
         return CategoriaResponse.builder()
                 .id(categoria.getId())
                 .nombre(categoria.getNombre())
                 .descripcion(categoria.getDescripcion())
+                .activo(categoria.getActivo())
+                .cantidadProductos(cantidadProductos)
                 .build();
     }
 }

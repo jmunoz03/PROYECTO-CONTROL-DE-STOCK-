@@ -7,6 +7,7 @@ import com.firme38.stock.service.VarianteProductoService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -26,6 +27,7 @@ public class VarianteProductoController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','VENDEDOR','ENCARGADOSTOCK','CONSULTA')")
     public List<VarianteProductoResponse> listarTodas() {
         return service.listarTodas()
                 .stream()
@@ -34,11 +36,13 @@ public class VarianteProductoController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','VENDEDOR','ENCARGADOSTOCK','CONSULTA')")
     public VarianteProductoResponse buscarPorId(@PathVariable Integer id) {
         return mapper.toResponse(service.buscarPorId(id));
     }
 
     @GetMapping("/producto/{productoId}")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','VENDEDOR','ENCARGADOSTOCK','CONSULTA')")
     public List<VarianteProductoResponse> listarPorProducto(@PathVariable Integer productoId) {
         return service.listarPorProducto(productoId)
                 .stream()
@@ -47,6 +51,7 @@ public class VarianteProductoController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','ENCARGADOSTOCK')")
     public ResponseEntity<VarianteProductoResponse> crear(@Valid @RequestBody VarianteProductoRequest request) {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -54,6 +59,7 @@ public class VarianteProductoController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','ENCARGADOSTOCK')")
     public VarianteProductoResponse actualizar(
             @PathVariable Integer id,
             @Valid @RequestBody VarianteProductoRequest request) {
@@ -61,6 +67,7 @@ public class VarianteProductoController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','ENCARGADOSTOCK')")
     public ResponseEntity<Void> eliminar(@PathVariable Integer id) {
         service.eliminar(id);
         return ResponseEntity.noContent().build();

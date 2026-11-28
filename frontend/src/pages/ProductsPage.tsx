@@ -281,7 +281,7 @@ export function ProductsPage() {
                   className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-[var(--firme-border)] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[var(--firme-primary)]/20"
                 >
                   <option value="">Todas las categorías</option>
-                  {categorias.map((c) => <option key={c.id} value={String(c.id)}>{c.nombre}</option>)}
+                  {categorias.map((c) => <option key={c.id} value={String(c.id)}>{c.nombre}{Number(c.activo) === 1 ? '' : ' (Inactiva)'}</option>)}
                 </select>
               </label>
 
@@ -292,7 +292,7 @@ export function ProductsPage() {
                   className="flex-1 px-3 py-2.5 rounded-lg border border-[var(--firme-border)] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[var(--firme-primary)]/20"
                 >
                   <option value="">Todas las marcas</option>
-                  {marcas.map((m) => <option key={m.id} value={String(m.id)}>{m.nombre}</option>)}
+                  {marcas.map((m) => <option key={m.id} value={String(m.id)}>{m.nombre}{Number(m.activo) === 1 ? '' : ' (Inactiva)'}</option>)}
                 </select>
                 {hasFilters && (
                   <button
@@ -415,7 +415,7 @@ export function ProductsPage() {
                       className="w-full px-3 py-2.5 rounded-lg border border-[var(--firme-border)] bg-white text-sm outline-none focus:ring-2 focus:ring-[var(--firme-primary-soft)]"
                     >
                       <option value="">Seleccionar categoría</option>
-                      {categorias.map((c) => <option key={c.id} value={String(c.id)}>{c.nombre}</option>)}
+                      {categorias.filter(c => Number(c.activo) === 1).map((c) => <option key={c.id} value={String(c.id)}>{c.nombre}</option>)}
                     </select>
                   </label>
                   <label className="text-sm">
@@ -427,7 +427,7 @@ export function ProductsPage() {
                       className="w-full px-3 py-2.5 rounded-lg border border-[var(--firme-border)] bg-white text-sm outline-none focus:ring-2 focus:ring-[var(--firme-primary-soft)]"
                     >
                       <option value="">Seleccionar marca</option>
-                      {marcas.map((m) => <option key={m.id} value={String(m.id)}>{m.nombre}</option>)}
+                      {marcas.filter(m => Number(m.activo) === 1).map((m) => <option key={m.id} value={String(m.id)}>{m.nombre}</option>)}
                     </select>
                   </label>
                   <label className="text-sm">
@@ -497,8 +497,8 @@ export function ProductsPage() {
                 <div className="grid grid-cols-2 gap-4 text-sm">
                   <div><p className="text-[var(--firme-muted)]">ID</p><p className="font-medium">{selected.id}</p></div>
                   <div><p className="text-[var(--firme-muted)]">Estado</p><p><StatusBadge value={isActive(selected.activo) ? 'RECIBIDA' : 'ANULADA'} /> <span className="ml-1">{isActive(selected.activo) ? 'Activo' : 'Inactivo'}</span></p></div>
-                  <div><p className="text-[var(--firme-muted)]">Categoría</p><p className="font-medium">{selected.categoriaNombre || '-'}</p></div>
-                  <div><p className="text-[var(--firme-muted)]">Marca</p><p className="font-medium">{selected.marcaNombre || '-'}</p></div>
+                  <div><p className="text-[var(--firme-muted)]">Categoría</p><p className="font-medium">{selected.categoriaNombre || '-'}{(() => { const cat = categorias.find(c => c.id === selected.categoriaId); return cat && Number(cat.activo) !== 1 ? <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-gray-100 text-gray-600 border border-gray-200">Categoría inactiva</span> : null })()}</p></div>
+                  <div><p className="text-[var(--firme-muted)]">Marca</p><p className="font-medium">{selected.marcaNombre || '-'}{(() => { const m = marcas.find(x => x.id === selected.marcaId); return m && Number(m.activo) !== 1 ? <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-gray-100 text-gray-600 border border-gray-200">Marca inactiva</span> : null })()}</p></div>
                   <div className="col-span-2"><p className="text-[var(--firme-muted)]">Descripción</p><p className="font-medium">{selected.descripcion || 'Sin descripción'}</p></div>
                   <div className="col-span-2"><p className="text-[var(--firme-muted)]">Precio base</p><p className="font-medium">{selected.precioBase != null ? formatCurrency(Number(selected.precioBase)) : 'No disponible'}</p></div>
                 </div>

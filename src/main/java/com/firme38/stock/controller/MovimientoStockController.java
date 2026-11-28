@@ -7,6 +7,7 @@ import com.firme38.stock.mapper.MovimientoStockMapper;
 import com.firme38.stock.model.MovimientoStock;
 import com.firme38.stock.service.MovimientoStockService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -26,6 +27,7 @@ public class MovimientoStockController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','VENDEDOR','ENCARGADOSTOCK','CONSULTA')")
     public ResponseEntity<List<MovimientoStockResponse>> listarTodos() {
         List<MovimientoStockResponse> movimientos =
                 movimientoStockService.listarTodos()
@@ -37,6 +39,7 @@ public class MovimientoStockController {
     }
 
     @GetMapping("/{id:\\d+}")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','VENDEDOR','ENCARGADOSTOCK','CONSULTA')")
     public ResponseEntity<MovimientoStockResponse> buscarPorId(
             @PathVariable Integer id) {
 
@@ -49,6 +52,7 @@ public class MovimientoStockController {
     }
 
     @GetMapping("/variante/{varianteProductoId}")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','VENDEDOR','ENCARGADOSTOCK','CONSULTA')")
     public ResponseEntity<List<MovimientoStockResponse>> listarPorVariante(
             @PathVariable Integer varianteProductoId) {
 
@@ -63,6 +67,7 @@ public class MovimientoStockController {
     }
 
     @PostMapping("/ajustar")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','ENCARGADOSTOCK')")
     public ResponseEntity<String> ajustarStock(
             @RequestBody AjusteStockRequest request) {
 
