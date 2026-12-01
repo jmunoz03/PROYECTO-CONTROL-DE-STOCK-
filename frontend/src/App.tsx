@@ -12,9 +12,18 @@ import { CategoriasPage } from './pages/CategoriasPage'
 import { MarcasPage } from './pages/MarcasPage'
 import { MovimientosPage } from './pages/MovimientosPage'
 import { ComprasPage } from './pages/ComprasPage'
+import { CajaPage } from './pages/CajaPage'
 import { ClientesPage } from './pages/ClientesPage'
 import { UsuariosPage } from './pages/UsuariosPage'
 import { ProveedoresPage } from './pages/ProveedoresPage'
+import { ReportesHubPage } from './pages/reportes/ReportesHubPage'
+import { ReporteVentasPage } from './pages/reportes/ReporteVentasPage'
+import { ReporteComprasPage } from './pages/reportes/ReporteComprasPage'
+import { ReporteProductosPage } from './pages/reportes/ReporteProductosPage'
+import { ReporteStockPage } from './pages/reportes/ReporteStockPage'
+import { ReporteMovimientosPage } from './pages/reportes/ReporteMovimientosPage'
+import { ReporteGananciasPage } from './pages/reportes/ReporteGananciasPage'
+import { ConfiguracionPage } from './pages/ConfiguracionPage'
 
 export default function App() {
   return (
@@ -35,8 +44,25 @@ export default function App() {
               <Route path="/compras" element={<ComprasPage />} />
               <Route path="/proveedores" element={<ProveedoresPage />} />
               <Route path="/clientes" element={<ClientesPage />} />
-              <Route path="/usuarios" element={<ProtectedRoute roles={['Administrador']} />} >
-                <Route index element={<UsuariosPage />} />
+              <Route element={<ProtectedRoute roles={['Administrador', 'Consulta']} />}>
+                <Route path="/caja" element={<CajaPage />} />
+              </Route>
+              <Route path="/reportes" element={<ReportesHubPage />} />
+              <Route element={<ProtectedRoute roles={['Administrador', 'Vendedor', 'Consulta']} />}>
+                <Route path="/reportes/ventas" element={<ReporteVentasPage />} />
+              </Route>
+              <Route element={<ProtectedRoute roles={['Administrador', 'EncargadoStock', 'Consulta']} />}>
+                <Route path="/reportes/compras" element={<ReporteComprasPage />} />
+                <Route path="/reportes/movimientos" element={<ReporteMovimientosPage />} />
+              </Route>
+              <Route element={<ProtectedRoute roles={['Administrador', 'Vendedor', 'EncargadoStock', 'Consulta']} />}>
+                <Route path="/reportes/productos" element={<ReporteProductosPage />} />
+                <Route path="/reportes/stock" element={<ReporteStockPage />} />
+              </Route>
+              <Route element={<ProtectedRoute roles={['Administrador']} />}>
+                <Route path="/reportes/ganancias" element={<ReporteGananciasPage />} />
+                <Route path="/configuracion" element={<ConfiguracionPage />} />
+                <Route path="/usuarios" element={<UsuariosPage />} />
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>

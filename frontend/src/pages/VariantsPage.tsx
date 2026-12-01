@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { AlertCircle, CheckCircle2, Eye, Layers3, Pencil, Plus, Search, X } from 'lucide-react'
 import { Header } from '../components/layout/Header'
 import { Panel } from '../components/ui/Panel'
@@ -16,6 +17,7 @@ function stockBajo(v: VarianteProductoResponse): boolean {
 }
 
 export function VariantsPage() {
+  const [searchParams] = useSearchParams()
   const [variantes, setVariantes] = useState<VarianteProductoResponse[]>([])
   const [productos, setProductos] = useState<ProductoResponse[]>([])
   const [segmentos, setSegmentos] = useState<SegmentoResponse[]>([])
@@ -25,7 +27,12 @@ export function VariantsPage() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<Notice>(null)
 
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(() => searchParams.get('q') ?? '')
+
+  useEffect(() => {
+    const q = searchParams.get('q')
+    if (q !== null) setSearch(q)
+  }, [searchParams])
   const [productoFiltro, setProductoFiltro] = useState('')
   const [segmentoFiltro, setSegmentoFiltro] = useState('')
   const [talleFiltro, setTalleFiltro] = useState('')
@@ -126,7 +133,7 @@ export function VariantsPage() {
   return (
     <>
       <Header title="Variantes" subtitle="Gestión de variantes de productos por segmento, talle y color" />
-      <main className="p-6 lg:p-8 space-y-6">
+      <main className="p-4 sm:p-6 lg:p-8 space-y-4 sm:space-y-6">
         {error && (
           <div className="rounded-xl border border-red-200 bg-red-50 text-red-700 px-4 py-3 text-sm">
             No se pudo cargar el módulo de variantes: {error}

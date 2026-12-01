@@ -1,5 +1,8 @@
 package com.firme38.stock.exception;
 
+import com.firme38.stock.caja.financiero.CajaFinancieroNotFoundException;
+import com.firme38.stock.caja.financiero.service.AuditoriaFinancieraFalloService;
+import com.firme38.stock.security.UserPrincipal;
 import com.firme38.stock.service.AuthService;
 import com.firme38.stock.service.CategoriaService;
 import com.firme38.stock.service.ClienteService;
@@ -7,12 +10,16 @@ import com.firme38.stock.service.MarcaService;
 import com.firme38.stock.service.ProveedorService;
 import com.firme38.stock.service.UsuarioService;
 import com.firme38.stock.service.VentaService;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -25,6 +32,9 @@ import java.sql.SQLException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @Autowired(required = false)
+    private AuditoriaFinancieraFalloService auditoriaFinancieraFalloService;
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<String> handleIllegalArgument(IllegalArgumentException ex) {
@@ -112,9 +122,15 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(ex.getMessage());
     }
 
+    @ExceptionHandler(CajaFinancieroNotFoundException.class)
+    public ResponseEntity<String> handleCajaFinancieroNoEncontrado(CajaFinancieroNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ex.getMessage());
+    }
+
     @ExceptionHandler(DataAccessException.class)
-    public ResponseEntity<String> handleDataAccess(DataAccessException ex) {
+    public ResponseEntity<String> handleDataAccess(DataAccessException ex, HttpServletRequest request) {
         String message = extraerMensajeSeguro(ex);
+        registrarFalloFinancieroSiCorresponde(request, ex, message);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(message);
     }
 
@@ -142,6 +158,49 @@ public class GlobalExceptionHandler {
     public ResponseEntity<String> handleGeneral(Exception ex) {
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body("Error interno del servidor");
+    }
+
+    private void registrarFalloFinancieroSiCorresponde(HttpServletRequest request, DataAccessException ex, String mensajeSeguro) {
+        if (auditoriaFinancieraFalloService == null || request == null) return;
+        String uri = request.getRequestURI();
+        if (uri == null || !uri.contains("/api/caja/financiero")) return;
+        try {
+            Integer idUsuario = obtenerUsuarioIdActual();
+            Integer codigoError = extraerCodigoSql(ex);
+            String operacion = request.getMethod() + " " + uri;
+            String detalle = "msg=" + recortarSeguro(mensajeSeguro, 300);
+            auditoriaFinancieraFalloService.registrarFallo(idUsuario, operacion, "EndpointFinanciero", null, null, codigoError, detalle);
+        } catch (Exception ignored) {
+            // Nunca enmascarar la excepción original.
+        }
+    }
+
+    private Integer obtenerUsuarioIdActual() {
+        try {
+            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+            if (auth != null && auth.getPrincipal() instanceof UserPrincipal up) {
+                return up.getId();
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    private Integer extraerCodigoSql(Throwable ex) {
+        Throwable actual = ex;
+        while (actual != null) {
+            if (actual instanceof SQLException sqlEx) {
+                return sqlEx.getErrorCode();
+            }
+            actual = actual.getCause();
+        }
+        return null;
+    }
+
+    private String recortarSeguro(String value, int max) {
+        if (value == null) return null;
+        String v = value.replaceAll("[\\r\\n\\t]+", " ").trim();
+        return v.length() > max ? v.substring(0, max) : v;
     }
 
     private String extraerMensajeSeguro(Throwable ex) {

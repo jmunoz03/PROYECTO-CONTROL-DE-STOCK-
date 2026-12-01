@@ -31,6 +31,11 @@ body {
   color: var(--firme-text);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+}
+
+@supports not (overflow-x: clip) {
+  body { overflow-x: hidden; }
 }
 
 button, input, select {

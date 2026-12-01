@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { AlertCircle, AlertTriangle, ArrowLeftRight, Boxes, CheckCircle2, Search, SlidersHorizontal, X, XCircle } from 'lucide-react'
 import { Header } from '../components/layout/Header'
 import { EmptyState } from '../components/ui/EmptyState'
@@ -26,13 +27,26 @@ function sortMovimientos(movs: MovimientoStockResponse[]) {
 }
 
 export function StockPage() {
+  const [searchParams] = useSearchParams()
   const [variantes, setVariantes] = useState<VarianteProductoResponse[]>([])
   const [movimientos, setMovimientos] = useState<MovimientoStockResponse[]>([])
   const [usuarios, setUsuarios] = useState<UsuarioResponse[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(() => searchParams.get('q') ?? '')
   const [stockFilter, setStockFilter] = useState<StockFilter>('todos')
+  const highlightedVarianteId = Number(searchParams.get('varianteId') || '')
+
+  useEffect(() => {
+    const q = searchParams.get('q')
+    if (q !== null) setSearch(q)
+  }, [searchParams])
+
+  useEffect(() => {
+    if (!highlightedVarianteId || !variantes.length) return
+    const v = variantes.find((x) => x.id === highlightedVarianteId)
+    if (v) setSearch(v.sku)
+  }, [highlightedVarianteId, variantes])
 
   const [ajusteOpen, setAjusteOpen] = useState(false)
   const [ajusteVarianteSearch, setAjusteVarianteSearch] = useState('')
@@ -218,7 +232,7 @@ export function StockPage() {
   return (
     <>
       <Header title="Stock" subtitle="Consulta de stock actual por variante y ajustes manuales" />
-      <main className="p-6 lg:p-8 space-y-6">
+      <main className="p-4 sm:p-6 lg:p-8 space-y-4 sm:space-y-6">
         {error && (
           <div className="rounded-xl border border-red-200 bg-red-50 text-red-700 px-4 py-3 text-sm">
             No se pudo cargar stock: {error}. Verificá el backend de pruebas en puerto 8081 (SIAM_TEST).

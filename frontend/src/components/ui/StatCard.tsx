@@ -17,14 +17,14 @@ const toneStyles = {
 
 export function StatCard({ title, value, detail, icon: Icon, tone = 'default' }: StatCardProps) {
   return (
-    <div className="bg-white border border-[var(--firme-border)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-sm text-[var(--firme-muted)]">{title}</p>
-          <p className="mt-2 text-3xl font-semibold tracking-tight text-[var(--firme-text)]">{value}</p>
-          <p className="mt-2 text-xs text-[var(--firme-muted)]">{detail}</p>
+    <div className="bg-white border border-[var(--firme-border)] rounded-2xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] min-w-0">
+      <div className="flex items-start justify-between gap-3 sm:gap-4">
+        <div className="min-w-0">
+          <p className="text-sm text-[var(--firme-muted)] leading-snug">{title}</p>
+          <p className="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--firme-text)] break-words">{value}</p>
+          <p className="mt-2 text-xs text-[var(--firme-muted)] leading-snug">{detail}</p>
         </div>
-        <div className={`h-11 w-11 rounded-xl flex items-center justify-center ${toneStyles[tone]}`}>
+        <div className={`h-10 w-10 sm:h-11 sm:w-11 rounded-xl flex items-center justify-center shrink-0 ${toneStyles[tone]}`}>
           <Icon size={20} />
         </div>
       </div>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { AlertCircle, CheckCircle2, Eye, ShoppingBag, XCircle } from 'lucide-react'
 import { Header } from '../components/layout/Header'
 import { Panel } from '../components/ui/Panel'
@@ -15,6 +16,7 @@ type Notice = { type: 'success' | 'error'; text: string } | null
 const MEDIOS_PAGO = ['EFECTIVO', 'DEBITO', 'CREDITO', 'TRANSFERENCIA']
 
 export function SalesPage() {
+  const [searchParams] = useSearchParams()
   const [ventas, setVentas] = useState<VentaResponse[]>([])
   const [clientes, setClientes] = useState<ClienteResponse[]>([])
   const [usuarios, setUsuarios] = useState<UsuarioResponse[]>([])
@@ -91,6 +93,12 @@ export function SalesPage() {
     }
   }
 
+  useEffect(() => {
+    const ventaId = Number(searchParams.get('ventaId') || '')
+    if (ventaId > 0) void openDetalle(ventaId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams])
+
   const onRegistrar = async (e: React.FormEvent) => {
     e.preventDefault()
     setRegistroNotice(null)
@@ -161,7 +169,7 @@ export function SalesPage() {
   return (
     <>
       <Header title="Ventas" subtitle="Historial, detalle, registro y anulación (backend real)" />
-      <main className="p-6 lg:p-8 space-y-6">
+      <main className="p-4 sm:p-6 lg:p-8 space-y-4 sm:space-y-6">
         {error && <div className="rounded-xl border border-red-200 bg-red-50 text-red-700 px-4 py-3 text-sm">{error}</div>}
 
         <Panel title="Historial de ventas" subtitle="Datos reales desde GET /api/ventas">

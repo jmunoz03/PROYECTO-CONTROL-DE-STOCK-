@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { AlertCircle, CheckCircle2, Eye, Plus, ShoppingCart, Trash2, XCircle } from 'lucide-react'
 import { Header } from '../components/layout/Header'
 import { EmptyState } from '../components/ui/EmptyState'
 import { Panel } from '../components/ui/Panel'
 import { StatusBadge } from '../components/ui/StatusBadge'
-import { getCompras, getMovimientosCompra, recibirCompra, registrarCompra } from '../services/compraService'
+import { getCompraById, getCompras, getMovimientosCompra, recibirCompra, registrarCompra } from '../services/compraService'
 import { getProveedores } from '../services/proveedorService'
 import { getUsuarios } from '../services/usuarioService'
 import { getVariantes } from '../services/variantService'
@@ -29,6 +30,7 @@ interface DetalleFormLine {
 const emptyLine = (): DetalleFormLine => ({ varianteId: '', cantidad: '1', costoUnitario: '' })
 
 export function ComprasPage() {
+  const [searchParams] = useSearchParams()
   const [items, setItems] = useState<CompraResponse[]>([])
   const [proveedores, setProveedores] = useState<ProveedorResponse[]>([])
   const [usuarios, setUsuarios] = useState<UsuarioResponse[]>([])
@@ -125,6 +127,25 @@ export function ComprasPage() {
     setRecibirNotice(null)
     void loadMovimientos(compra.id)
   }
+
+  useEffect(() => {
+    const compraId = Number(searchParams.get('compraId') || '')
+    if (!(compraId > 0)) return
+    let active = true
+    ;(async () => {
+      try {
+        const compra = await getCompraById(compraId)
+        if (!active) return
+        setSelected(compra)
+        setRecibirNotice(null)
+        await loadMovimientos(compra.id)
+      } catch {
+        // ignorar si no existe o no tiene permisos; la lista mostrará el estado normal
+      }
+    })()
+    return () => { active = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams])
 
   const onRecibir = async (compra: CompraResponse) => {
     setRecibirNotice(null)
@@ -234,7 +255,7 @@ export function ComprasPage() {
   return (
     <>
       <Header title="Compras" subtitle="Consulta, registro y recepción de compras (backend real)" />
-      <main className="p-6 lg:p-8 space-y-6">
+      <main className="p-4 sm:p-6 lg:p-8 space-y-4 sm:space-y-6">
         {error && <div className="rounded-xl border border-red-200 bg-red-50 text-red-700 px-4 py-3 text-sm">{error}</div>}
 
         <Panel title="Compras" subtitle="Datos reales desde GET /api/compras">

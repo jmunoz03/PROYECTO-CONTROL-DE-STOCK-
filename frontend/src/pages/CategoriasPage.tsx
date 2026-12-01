@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { AlertCircle, CheckCircle2, Pencil, Plus, Power, Search, Tags, X } from 'lucide-react'
 import { Header } from '../components/layout/Header'
 import { Panel } from '../components/ui/Panel'
@@ -11,11 +12,17 @@ type Notice = { type: 'success' | 'error'; text: string } | null
 function normalizarTexto(v: string) { return v.trim() }
 
 export function CategoriasPage() {
+  const [searchParams] = useSearchParams()
   const [items, setItems] = useState<CategoriaResponse[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<Notice>(null)
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(() => searchParams.get('q') ?? '')
+
+  useEffect(() => {
+    const q = searchParams.get('q')
+    if (q !== null) setSearch(q)
+  }, [searchParams])
 
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<CategoriaResponse | null>(null)
@@ -144,7 +151,7 @@ export function CategoriasPage() {
   return (
     <>
       <Header title="Categorías" subtitle="Gestión de categorías de productos" />
-      <main className="p-6 lg:p-8 space-y-6">
+      <main className="p-4 sm:p-6 lg:p-8 space-y-4 sm:space-y-6">
         {error && <div className="rounded-xl border border-red-200 bg-red-50 text-red-700 px-4 py-3 text-sm">{error}</div>}
         {notice && (
           <div className={`rounded-xl border px-4 py-3 text-sm flex items-start gap-2 ${notice.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-red-50 border-red-200 text-red-700'}`}>

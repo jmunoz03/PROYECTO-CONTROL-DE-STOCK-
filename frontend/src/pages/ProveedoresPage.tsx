@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { AlertCircle, CheckCircle2, Eye, Pencil, Plus, Power, Search, Truck, X } from 'lucide-react'
 import { Header } from '../components/layout/Header'
 import { Panel } from '../components/ui/Panel'
@@ -10,11 +11,17 @@ type Notice = { type: 'success' | 'error'; text: string } | null
 const emptyForm = { razonSocial: '', cuit: '', telefono: '', email: '', direccion: '' }
 
 export function ProveedoresPage() {
+  const [searchParams] = useSearchParams()
   const [items, setItems] = useState<ProveedorResponse[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<Notice>(null)
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(() => searchParams.get('q') ?? '')
+
+  useEffect(() => {
+    const q = searchParams.get('q')
+    if (q !== null) setSearch(q)
+  }, [searchParams])
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<ProveedorResponse | null>(null)
   const [form, setForm] = useState(emptyForm)
@@ -70,7 +77,7 @@ export function ProveedoresPage() {
 
   return (<>
     <Header title="Proveedores" subtitle="Gestión de proveedores" />
-    <main className="p-6 lg:p-8 space-y-6">
+    <main className="p-4 sm:p-6 lg:p-8 space-y-4 sm:space-y-6">
       {error && <div className="rounded-xl border border-red-200 bg-red-50 text-red-700 px-4 py-3 text-sm">{error}</div>}
       {notice && <div className={`rounded-xl border px-4 py-3 text-sm flex items-start gap-2 ${notice.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-red-50 border-red-200 text-red-700'}`}>{notice.type === 'success' ? <CheckCircle2 size={16} className="mt-0.5 shrink-0" /> : <AlertCircle size={16} className="mt-0.5 shrink-0" />}<span>{notice.text}</span></div>}
       <Panel title="Proveedores" subtitle="Datos reales desde /api/proveedores" action={<button type="button" onClick={openCreate} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[var(--firme-primary)] text-white text-sm font-medium hover:opacity-95"><Plus size={16} /> Nuevo proveedor</button>}>

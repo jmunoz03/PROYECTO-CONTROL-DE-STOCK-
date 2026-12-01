@@ -1,257 +1,97 @@
-import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, Boxes, Package, ShoppingBag, ShoppingCart, ArrowLeftRight, Activity } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { AlertTriangle, Boxes, Package, ShoppingBag, ShoppingCart, ArrowLeftRight, Activity, DollarSign, TrendingUp } from 'lucide-react'
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, PieChart, Pie, Cell, LineChart, Line } from 'recharts'
 import { Header } from '../components/layout/Header'
 import { StatCard } from '../components/ui/StatCard'
 import { Panel } from '../components/ui/Panel'
 import { EmptyState } from '../components/ui/EmptyState'
 import { StatusBadge } from '../components/ui/StatusBadge'
-import { getDashboardData, type DashboardData } from '../services/dashboardService'
+import { PeriodFilter, type PeriodValue } from '../components/reportes/PeriodFilter'
+import { reporteService } from '../services/reporteService'
 import { formatCurrency, formatDateTime } from '../utils/format'
-import type { MovimientoStockResponse } from '../types'
+import type { DashboardKpis } from '../types/reportes'
 
-function sortMovimientos(movimientos: MovimientoStockResponse[]) {
-  return [...movimientos].sort((a, b) => {
-    const da = new Date(a.fecha).getTime()
-    const db = new Date(b.fecha).getTime()
-    if (!Number.isNaN(da) && !Number.isNaN(db) && da !== db) return db - da
-    return b.id - a.id
-  })
-}
+const COLORS = ['#1F3A5F', '#C8A96A', '#4F7CAC', '#7BAE7F', '#D96C6C', '#8B8CFB']
 
 export function DashboardPage() {
-  const [data, setData] = useState<DashboardData | null>(null)
+  const [period, setPeriod] = useState<PeriodValue>({ periodo: 'ESTE_MES', desde: '', hasta: '' })
+  const [data, setData] = useState<DashboardKpis | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    let active = true
-    ;(async () => {
-      try {
-        setLoading(true)
-        const result = await getDashboardData()
-        if (active) {
-          setData(result)
-          setError(null)
-        }
-      } catch (e) {
-        if (active) {
-          setError(e instanceof Error ? e.message : 'No se pudo cargar el dashboard')
-        }
-      } finally {
-        if (active) setLoading(false)
-      }
-    })()
-    return () => {
-      active = false
-    }
-  }, [])
+  const load = async () => {
+    try { setLoading(true); setError(null); setData(await reporteService.dashboard(period)) }
+    catch (e) { setError(e instanceof Error ? e.message : 'No se pudo cargar el dashboard') }
+    finally { setLoading(false) }
+  }
+  useEffect(() => { void load() }, [period]) // eslint-disable-line
 
-  const metrics = useMemo(() => {
-    const productos = data?.productos ?? []
-    const variantes = data?.variantes ?? []
-    const compras = data?.compras ?? []
-    const ventas = data?.ventas ?? []
-    const movimientos = sortMovimientos(data?.movimientos ?? [])
-
-    const stockBajo = variantes.filter((v) => Number(v.stockActual) <= Number(v.stockMinimo))
-    const comprasPendientes = compras.filter((c) => String(c.estado).toUpperCase() === 'PENDIENTE')
-    const ultimosMovimientos = movimientos.slice(0, 6)
-    const hoy = new Date()
-    const ventasDelDia = ventas.filter((v) => {
-      const f = new Date(v.fecha)
-      return !Number.isNaN(f.getTime()) && f.getFullYear() === hoy.getFullYear() && f.getMonth() === hoy.getMonth() && f.getDate() === hoy.getDate() && String(v.estado).toUpperCase() === 'CONFIRMADA'
-    }).length
-
-    const actividadReciente = movimientos.slice(0, 5).map((m) => ({
-      id: `mov-${m.id}`,
-      titulo: `${m.tipo} · ${m.productoNombre}`,
-      detalle: `Talle ${m.talle} · Cantidad ${m.cantidad}`,
-      fecha: m.fecha,
-      estado: m.tipo,
-    }))
-
-    return {
-      totalProductos: productos.length,
-      variantesRegistradas: variantes.length,
-      stockBajo,
-      comprasPendientes,
-      ventasDelDia,
-      ultimosMovimientos,
-      actividadReciente,
-    }
-  }, [data])
+  const hasVentas = (data?.ventasMes ?? 0) > 0 || (data?.ventasPorDia?.length ?? 0) > 0 || (data?.cantidadOperacionesMes ?? 0) > 0
+  const hasCompras = (data?.comprasRecibidasMes ?? 0) > 0 || (data?.comprasPorPeriodo?.length ?? 0) > 0
 
   return (
     <>
-      <Header title="Dashboard" subtitle="Resumen operativo de Firme38" />
-      <main className="p-6 lg:p-8 space-y-6">
-        {error && (
-          <div className="rounded-xl border border-red-200 bg-red-50 text-red-700 px-4 py-3 text-sm">
-            No se pudieron cargar algunos datos del backend: {error}. Verificá que el backend de pruebas esté activo en el puerto 8081 (SIAM_TEST).
-          </div>
-        )}
+      <Header title="Dashboard" subtitle="Resumen operativo y KPIs de Firme38" />
+      <main className="p-4 sm:p-6 lg:p-8 space-y-4 sm:space-y-6">
+        {error && <div className="rounded-xl border border-red-200 bg-red-50 text-red-700 px-4 py-3 text-sm">No se pudieron cargar datos: {error}</div>}
+        <Panel title="Período" subtitle="Filtros aplicados a gráficos y tendencias (KPIs base: hoy/mes según definición)"><PeriodFilter value={period} onChange={setPeriod} /></Panel>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
-          <StatCard
-            title="Total de productos"
-            value={loading ? '...' : metrics.totalProductos}
-            detail="Productos registrados en catálogo"
-            icon={Package}
-          />
-          <StatCard
-            title="Variantes registradas"
-            value={loading ? '...' : metrics.variantesRegistradas}
-            detail="Combinaciones producto/talle/color"
-            icon={Boxes}
-          />
-          <StatCard
-            title="Alertas de stock bajo"
-            value={loading ? '...' : metrics.stockBajo.length}
-            detail="Variantes en o bajo stock mínimo"
-            icon={AlertTriangle}
-            tone={metrics.stockBajo.length > 0 ? 'warning' : 'default'}
-          />
-          <StatCard
-            title="Ventas del día"
-            value={loading ? '...' : metrics.ventasDelDia}
-            detail="Ventas CONFIRMADAS con fecha de hoy (GET /api/ventas)"
-            icon={ShoppingBag}
-          />
-          <StatCard
-            title="Compras pendientes"
-            value={loading ? '...' : metrics.comprasPendientes.length}
-            detail="Compras en estado PENDIENTE"
-            icon={ShoppingCart}
-            tone={metrics.comprasPendientes.length > 0 ? 'warning' : 'default'}
-          />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+          <StatCard title="Ventas de hoy" value={loading ? '...' : formatCurrency(data?.ventasHoy ?? 0)} detail="CONFIRMADAS" icon={DollarSign} />
+          <StatCard title="Ventas del mes" value={loading ? '...' : formatCurrency(data?.ventasMes ?? 0)} detail="CONFIRMADAS" icon={TrendingUp} />
+          <StatCard title="Operaciones (mes)" value={loading ? '...' : (data?.cantidadOperacionesMes ?? 0)} detail="Ventas confirmadas" icon={ShoppingBag} />
+          <StatCard title="Ticket promedio" value={loading ? '...' : formatCurrency(data?.ticketPromedioMes ?? 0)} detail="Mes actual" icon={Activity} />
+          <StatCard title="Compras recibidas" value={loading ? '...' : formatCurrency(data?.comprasRecibidasMes ?? 0)} detail="Mes actual (RECIBIDAS)" icon={ShoppingCart} />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+          <StatCard title="Productos activos" value={loading ? '...' : (data?.productosActivos ?? 0)} detail="Catálogo activo" icon={Package} />
+          <StatCard title="Variantes" value={loading ? '...' : (data?.cantidadVariantes ?? 0)} detail="Variantes registradas" icon={Boxes} />
+          <StatCard title="Stock total" value={loading ? '...' : (data?.stockTotal ?? 0)} detail="Unidades actuales" icon={Boxes} />
+          <StatCard title="Stock bajo" value={loading ? '...' : (data?.variantesStockBajo ?? 0)} detail="<= stock mínimo" icon={AlertTriangle} tone={(data?.variantesStockBajo ?? 0) > 0 ? 'warning' : 'default'} />
+          <StatCard title="Sin stock" value={loading ? '...' : (data?.variantesSinStock ?? 0)} detail="StockActual = 0" icon={AlertTriangle} tone={(data?.variantesSinStock ?? 0) > 0 ? 'danger' : 'default'} />
         </div>
 
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-          <Panel
-            title="Últimos movimientos de stock"
-            subtitle="Datos reales desde /api/movimientos-stock"
-            action={<span className="text-xs text-[var(--firme-muted)]">Solo lectura</span>}
-          >
-            {loading ? (
-              <div className="text-sm text-[var(--firme-muted)]">Cargando movimientos...</div>
-            ) : metrics.ultimosMovimientos.length === 0 ? (
-              <EmptyState
-                title="Sin movimientos"
-                description="No hay movimientos de stock para mostrar. Cuando el backend registre movimientos, aparecerán aquí."
-                icon={ArrowLeftRight}
-              />
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-left text-[var(--firme-muted)] border-b border-[var(--firme-border)]">
-                      <th className="py-2 pr-3 font-medium">Fecha</th>
-                      <th className="py-2 pr-3 font-medium">Producto</th>
-                      <th className="py-2 pr-3 font-medium">Tipo</th>
-                      <th className="py-2 pr-3 font-medium">Cant.</th>
-                      <th className="py-2 font-medium">Obs.</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {metrics.ultimosMovimientos.map((m) => (
-                      <tr key={m.id} className="border-b border-[var(--firme-border)] last:border-0">
-                        <td className="py-3 pr-3 whitespace-nowrap text-[var(--firme-muted)]">{formatDateTime(m.fecha)}</td>
-                        <td className="py-3 pr-3">
-                          <div className="font-medium text-[var(--firme-text)]">{m.productoNombre}</div>
-                          <div className="text-xs text-[var(--firme-muted)]">Talle {m.talle} · Variante #{m.varianteProductoId}</div>
-                        </td>
-                        <td className="py-3 pr-3"><StatusBadge value={m.tipo} /></td>
-                        <td className="py-3 pr-3 font-medium">{m.cantidad}</td>
-                        <td className="py-3 text-[var(--firme-muted)] max-w-[220px] truncate" title={m.observacion ?? ''}>{m.observacion || '-'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          <Panel title="Ventas por día" subtitle="Ventas CONFIRMADAS en el período seleccionado">
+            <div className="h-72">{!hasVentas && (data?.ventasPorDia?.length ?? 0) === 0 ? <EmptyState title="Sin datos" description="No hay ventas confirmadas en el período." /> : <ResponsiveContainer width="100%" height="100%"><LineChart data={data?.ventasPorDia ?? []}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="fecha" tick={{ fontSize: 11 }} /><YAxis tick={{ fontSize: 11 }} /><Tooltip formatter={(v: any) => formatCurrency(Number(v))} /><Line type="monotone" dataKey="total" stroke="#1F3A5F" strokeWidth={2} /></LineChart></ResponsiveContainer>}</div>
           </Panel>
-
-          <Panel title="Actividad reciente" subtitle="Últimos eventos detectados desde endpoints reales">
-            {loading ? (
-              <div className="text-sm text-[var(--firme-muted)]">Cargando actividad...</div>
-            ) : metrics.actividadReciente.length === 0 ? (
-              <EmptyState
-                title="Sin actividad reciente"
-                description="No se encontraron movimientos recientes para construir actividad."
-                icon={Activity}
-              />
-            ) : (
-              <div className="space-y-4">
-                {metrics.actividadReciente.map((item) => (
-                  <div key={item.id} className="flex gap-3">
-                    <div className="mt-1 h-2.5 w-2.5 rounded-full bg-[var(--firme-primary)] shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <p className="text-sm font-medium text-[var(--firme-text)]">{item.titulo}</p>
-                        <StatusBadge value={item.estado} />
-                      </div>
-                      <p className="text-xs text-[var(--firme-muted)] mt-0.5">{item.detalle}</p>
-                      <p className="text-xs text-[var(--firme-muted)] mt-0.5">{formatDateTime(item.fecha)}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+          <Panel title="Ventas por medio de pago" subtitle="Período seleccionado">
+            <div className="h-72">{(data?.ventasPorMedioPago?.length ?? 0) === 0 ? <EmptyState title="Sin datos" description="No hay datos de medios de pago." /> : <ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={data?.ventasPorMedioPago ?? []} dataKey="total" nameKey="medioPago" outerRadius={95} label={(e: any) => e.medioPago}>{(data?.ventasPorMedioPago ?? []).map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}</Pie><Tooltip formatter={(v: any) => formatCurrency(Number(v))} /></PieChart></ResponsiveContainer>}</div>
           </Panel>
         </div>
 
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-          <Panel title="Alertas de stock bajo" subtitle="Calculado desde variantes reales (stockActual <= stockMinimo)">
-            {loading ? (
-              <div className="text-sm text-[var(--firme-muted)]">Cargando variantes...</div>
-            ) : metrics.stockBajo.length === 0 ? (
-              <EmptyState
-                title="Sin alertas de stock bajo"
-                description="No hay variantes con stock actual en o por debajo del stock mínimo."
-                icon={AlertTriangle}
-              />
-            ) : (
-              <div className="space-y-3">
-                {metrics.stockBajo.slice(0, 6).map((v) => (
-                  <div key={v.id} className="flex items-center justify-between gap-4 py-2 border-b border-[var(--firme-border)] last:border-0">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-[var(--firme-text)] truncate">{v.productoNombre}</p>
-                      <p className="text-xs text-[var(--firme-muted)]">SKU {v.sku} · {v.talleDescripcion} · {v.colorNombre}</p>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <p className="text-sm font-semibold text-amber-700">{v.stockActual} / {v.stockMinimo}</p>
-                      <p className="text-xs text-[var(--firme-muted)]">actual / mínimo</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
+          <Panel title="Ventas por vendedor" subtitle="Período seleccionado">
+            <div className="h-72">{(data?.ventasPorVendedor?.length ?? 0) === 0 ? <EmptyState title="Sin datos" description="No hay ventas por vendedor." /> : <ResponsiveContainer width="100%" height="100%"><BarChart data={data?.ventasPorVendedor ?? []}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="vendedor" tick={{ fontSize: 11 }} /><YAxis tick={{ fontSize: 11 }} /><Tooltip formatter={(v: any) => formatCurrency(Number(v))} /><Bar dataKey="total" fill="#C8A96A" /></BarChart></ResponsiveContainer>}</div>
+          </Panel>
+          <Panel title="Productos más vendidos" subtitle="Top 5 por unidades (CONFIRMADAS)">
+            <div className="h-72">{(data?.productosMasVendidos?.length ?? 0) === 0 ? <EmptyState title="Sin datos" description="No hay productos vendidos." /> : <ResponsiveContainer width="100%" height="100%"><BarChart data={data?.productosMasVendidos ?? []}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="sku" tick={{ fontSize: 11 }} /><YAxis tick={{ fontSize: 11 }} /><Tooltip /><Bar dataKey="unidades" fill="#4F7CAC" /></BarChart></ResponsiveContainer>}</div>
+          </Panel>
+        </div>
+
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          <Panel title="Stock por categoría" subtitle="Stock actual y variantes bajo mínimo">
+            <div className="h-72">{(data?.stockPorCategoria?.length ?? 0) === 0 ? <EmptyState title="Sin datos" description="No hay datos de stock por categoría." /> : <ResponsiveContainer width="100%" height="100%"><BarChart data={data?.stockPorCategoria ?? []}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="categoria" tick={{ fontSize: 11 }} /><YAxis tick={{ fontSize: 11 }} /><Tooltip /><Bar dataKey="stockTotal" fill="#1F3A5F" /></BarChart></ResponsiveContainer>}</div>
+          </Panel>
+          <Panel title="Compras por período" subtitle="Compras RECIBIDAS">
+            <div className="h-72">{!hasCompras && (data?.comprasPorPeriodo?.length ?? 0) === 0 ? <EmptyState title="Sin datos" description="No hay compras recibidas o no tiene permisos para verlas." /> : <ResponsiveContainer width="100%" height="100%"><BarChart data={data?.comprasPorPeriodo ?? []}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="fecha" tick={{ fontSize: 11 }} /><YAxis tick={{ fontSize: 11 }} /><Tooltip formatter={(v: any) => formatCurrency(Number(v))} /><Bar dataKey="total" fill="#7BAE7F" /></BarChart></ResponsiveContainer>}</div>
+          </Panel>
+        </div>
+
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <Panel title="Últimas ventas" subtitle="Incluye anuladas etiquetadas">
+            {(data?.ventasRecientes?.length ?? 0) === 0 ? <EmptyState title="Sin ventas" description="No hay ventas recientes o no tiene permisos." icon={ShoppingBag} /> : (
+              <div className="space-y-3">{data!.ventasRecientes.map(v => <div key={v.id} className="flex items-center justify-between gap-3 py-2 border-b border-[var(--firme-border)] last:border-0"><div className="min-w-0"><p className="text-sm font-medium truncate">Venta #{v.id} · {v.cliente}</p><p className="text-xs text-[var(--firme-muted)]">{formatDateTime(v.fecha)} · {v.vendedor}</p></div><div className="text-right shrink-0"><p className="text-sm font-semibold">{formatCurrency(v.total)}</p><StatusBadge value={v.estado} /></div></div>)}</div>
             )}
           </Panel>
-
-          <Panel title="Compras pendientes de recepción" subtitle="Datos reales desde /api/compras">
-            {loading ? (
-              <div className="text-sm text-[var(--firme-muted)]">Cargando compras...</div>
-            ) : metrics.comprasPendientes.length === 0 ? (
-              <EmptyState
-                title="Sin compras pendientes"
-                description="No hay compras en estado PENDIENTE. Las compras pendientes de recepción aparecerán aquí."
-                icon={ShoppingCart}
-              />
-            ) : (
-              <div className="space-y-3">
-                {metrics.comprasPendientes.slice(0, 6).map((c) => (
-                  <div key={c.id} className="flex items-center justify-between gap-4 py-2 border-b border-[var(--firme-border)] last:border-0">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-[var(--firme-text)]">Compra #{c.id}</p>
-                      <p className="text-xs text-[var(--firme-muted)]">{c.nroComprobante || 'Sin comprobante'} · {formatDateTime(c.fecha)}</p>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <p className="text-sm font-semibold text-[var(--firme-text)]">{formatCurrency(c.total)}</p>
-                      <StatusBadge value={c.estado} />
-                    </div>
-                  </div>
-                ))}
-              </div>
+          <Panel title="Últimos movimientos" subtitle="DEVOLUCION aparece como movimiento, no como venta">
+            {(data?.movimientosRecientes?.length ?? 0) === 0 ? <EmptyState title="Sin movimientos" description="No hay movimientos recientes." icon={ArrowLeftRight} /> : (
+              <div className="space-y-3">{data!.movimientosRecientes.map(m => <div key={m.id} className="flex items-center justify-between gap-3 py-2 border-b border-[var(--firme-border)] last:border-0"><div className="min-w-0"><p className="text-sm font-medium truncate">{m.producto}</p><p className="text-xs text-[var(--firme-muted)]">{m.sku} · {formatDateTime(m.fecha)}</p></div><div className="text-right shrink-0"><StatusBadge value={m.tipo} /><p className="text-xs text-[var(--firme-muted)]">Cant. {m.cantidad}</p></div></div>)}</div>
+            )}
+          </Panel>
+          <Panel title="Alertas de stock" subtitle="StockActual <= StockMinimo (granularidad variante)">
+            {(data?.alertasStock?.length ?? 0) === 0 ? <EmptyState title="Sin alertas" description="No hay variantes con stock bajo o sin stock." icon={AlertTriangle} /> : (
+              <div className="space-y-3">{data!.alertasStock.map(a => <div key={a.varianteId} className="flex items-center justify-between gap-3 py-2 border-b border-[var(--firme-border)] last:border-0"><div className="min-w-0"><p className="text-sm font-medium truncate">{a.producto}</p><p className="text-xs text-[var(--firme-muted)]">{a.sku}</p></div><div className="text-right shrink-0"><p className={`text-sm font-semibold ${a.stockActual === 0 ? 'text-red-700' : 'text-amber-700'}`}>{a.stockActual} / {a.stockMinimo}</p><p className="text-xs text-[var(--firme-muted)]">{a.estado}</p></div></div>)}</div>
             )}
           </Panel>
         </div>

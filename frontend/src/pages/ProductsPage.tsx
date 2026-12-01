@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { AlertCircle, CheckCircle2, Eye, Filter, Package, Plus, Search, X } from 'lucide-react'
 import { Header } from '../components/layout/Header'
 import { Panel } from '../components/ui/Panel'
@@ -17,6 +18,7 @@ function isActive(value: number | boolean): boolean {
 }
 
 export function ProductsPage() {
+  const [searchParams] = useSearchParams()
   const [productos, setProductos] = useState<ProductoResponse[]>([])
   const [categorias, setCategorias] = useState<CategoriaResponse[]>([])
   const [marcas, setMarcas] = useState<MarcaResponse[]>([])
@@ -24,9 +26,14 @@ export function ProductsPage() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<Notice>(null)
 
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(() => searchParams.get('q') ?? '')
   const [categoriaId, setCategoriaId] = useState('')
   const [marcaId, setMarcaId] = useState('')
+
+  useEffect(() => {
+    const q = searchParams.get('q')
+    if (q !== null) setSearch(q)
+  }, [searchParams])
 
   const [selected, setSelected] = useState<ProductoResponse | null>(null)
   const [variantes, setVariantes] = useState<VarianteProductoResponse[]>([])
@@ -233,7 +240,7 @@ export function ProductsPage() {
   return (
     <>
       <Header title="Productos" subtitle="Administración del catálogo de productos Firme38" />
-      <main className="p-6 lg:p-8 space-y-6">
+      <main className="p-4 sm:p-6 lg:p-8 space-y-4 sm:space-y-6">
         {error && (
           <div className="rounded-xl border border-red-200 bg-red-50 text-red-700 px-4 py-3 text-sm">
             No se pudo cargar el módulo de productos: {error}

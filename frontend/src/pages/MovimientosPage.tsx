@@ -32,7 +32,7 @@ export function MovimientosPage() {
   return (
     <>
       <Header title="Movimientos" subtitle="Entradas, salidas, ajustes y devoluciones" />
-      <main className="p-6 lg:p-8 space-y-6">
+      <main className="p-4 sm:p-6 lg:p-8 space-y-4 sm:space-y-6">
         {error && <div className="rounded-xl border border-red-200 bg-red-50 text-red-700 px-4 py-3 text-sm">{error}</div>}
         <Panel title="Movimientos de stock" subtitle="Datos reales desde GET /api/movimientos-stock">
           {loading ? <div className="text-sm text-[var(--firme-muted)]">Cargando movimientos...</div>

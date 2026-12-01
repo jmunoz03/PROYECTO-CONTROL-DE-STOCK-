@@ -1,12 +1,15 @@
 package com.firme38.stock.security;
 
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 
 @Service
-public class AuthUserService {
+public class AuthUserService implements UserDetailsService {
 
     private final JdbcTemplate jdbcTemplate;
 
@@ -56,5 +59,14 @@ public class AuthUserService {
                 rs.getInt("Activo") == 1
         ), username, username);
         return list.isEmpty() ? null : list.get(0);
+    }
+
+    @Override
+    public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
+        UserPrincipal principal = loadPrincipalByUsername(username);
+        if (principal == null) {
+            throw new UsernameNotFoundException("Usuario no encontrado: " + username);
+        }
+        return principal;
     }
 }

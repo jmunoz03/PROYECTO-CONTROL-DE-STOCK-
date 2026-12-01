@@ -90,3 +90,25 @@ export async function apiPatch<T>(path: string, payload?: unknown, init?: Reques
     body: payload === undefined ? undefined : JSON.stringify(payload),
   })
 }
+
+export async function apiDownload(path: string, filename: string): Promise<void> {
+  const url = `${env.apiBaseUrl}${path}`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: { Accept: '*/*', ...authHeaders() },
+  })
+  if (!response.ok) {
+    const body = await parseBody(response)
+    if (response.status === 401) handleUnauthorized(path)
+    const message = typeof body === 'string' && body.trim() ? body : `Error HTTP ${response.status} al descargar ${path}`
+    throw new ApiError(message, response.status, body)
+  }
+  const blob = await response.blob()
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(blob)
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(link.href)
+}
