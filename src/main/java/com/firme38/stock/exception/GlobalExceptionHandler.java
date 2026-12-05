@@ -2,6 +2,7 @@ package com.firme38.stock.exception;
 
 import com.firme38.stock.caja.financiero.CajaFinancieroNotFoundException;
 import com.firme38.stock.caja.financiero.service.AuditoriaFinancieraFalloService;
+import com.firme38.stock.finanzas.FinanzasNotFoundException;
 import com.firme38.stock.security.UserPrincipal;
 import com.firme38.stock.service.AuthService;
 import com.firme38.stock.service.CategoriaService;
@@ -26,6 +27,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.sql.SQLException;
@@ -52,7 +54,8 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<String> handleAccessDenied(AccessDeniedException ex) {
+    public ResponseEntity<String> handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
+        registrarAccesoDenegadoFinanciero(request);
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body("No tiene permisos para realizar esta acción.");
     }
 
@@ -127,11 +130,49 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ex.getMessage());
     }
 
+    @ExceptionHandler(FinanzasNotFoundException.class)
+    public ResponseEntity<String> handleFinanzasNoEncontrado(FinanzasNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ex.getMessage());
+    }
+
     @ExceptionHandler(DataAccessException.class)
     public ResponseEntity<String> handleDataAccess(DataAccessException ex, HttpServletRequest request) {
         String message = extraerMensajeSeguro(ex);
         registrarFalloFinancieroSiCorresponde(request, ex, message);
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(message);
+        return ResponseEntity.status(mapearEstadoSql(extraerCodigoSql(ex))).body(message);
+    }
+
+    /**
+     * Traduce los codigos de negocio lanzados con THROW por los SPs de finanzas
+     * (Etapa 10.4) al estado HTTP correspondiente. Los codigos fuera de rango
+     * conservan el comportamiento historico (400) para no romper otros modulos.
+     *
+     * 54000-54099 -> 400 validacion
+     * 54100-54199 -> 409 conflicto / idempotencia
+     * 54200-54209 -> 404 inexistente
+     * 54210-54299 -> 409 conflicto de estado
+     * 54300-54399 -> 403 permisos de negocio
+     */
+    private HttpStatus mapearEstadoSql(Integer codigo) {
+        if (codigo == null) {
+            return HttpStatus.BAD_REQUEST;
+        }
+        if (codigo >= 54000 && codigo <= 54099) {
+            return HttpStatus.BAD_REQUEST;
+        }
+        if (codigo >= 54100 && codigo <= 54199) {
+            return HttpStatus.CONFLICT;
+        }
+        if (codigo >= 54200 && codigo <= 54209) {
+            return HttpStatus.NOT_FOUND;
+        }
+        if (codigo >= 54210 && codigo <= 54299) {
+            return HttpStatus.CONFLICT;
+        }
+        if (codigo >= 54300 && codigo <= 54399) {
+            return HttpStatus.FORBIDDEN;
+        }
+        return HttpStatus.BAD_REQUEST;
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
@@ -154,6 +195,12 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body("Falta un parámetro requerido: " + ex.getParameterName());
     }
 
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<String> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        return ResponseEntity.badRequest()
+                .body("El parámetro '" + ex.getName() + "' tiene un formato inválido.");
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<String> handleGeneral(Exception ex) {
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -163,13 +210,27 @@ public class GlobalExceptionHandler {
     private void registrarFalloFinancieroSiCorresponde(HttpServletRequest request, DataAccessException ex, String mensajeSeguro) {
         if (auditoriaFinancieraFalloService == null || request == null) return;
         String uri = request.getRequestURI();
-        if (uri == null || !uri.contains("/api/caja/financiero")) return;
+        if (uri == null || !(uri.contains("/api/caja/financiero") || uri.contains("/api/finanzas"))) return;
         try {
             Integer idUsuario = obtenerUsuarioIdActual();
             Integer codigoError = extraerCodigoSql(ex);
             String operacion = request.getMethod() + " " + uri;
             String detalle = "msg=" + recortarSeguro(mensajeSeguro, 300);
             auditoriaFinancieraFalloService.registrarFallo(idUsuario, operacion, "EndpointFinanciero", null, null, codigoError, detalle);
+        } catch (Exception ignored) {
+            // Nunca enmascarar la excepción original.
+        }
+    }
+
+    private void registrarAccesoDenegadoFinanciero(HttpServletRequest request) {
+        if (auditoriaFinancieraFalloService == null || request == null) return;
+        String uri = request.getRequestURI();
+        if (uri == null || !(uri.contains("/api/caja/financiero") || uri.contains("/api/finanzas"))) return;
+        try {
+            Integer idUsuario = obtenerUsuarioIdActual();
+            String operacion = request.getMethod() + " " + uri;
+            auditoriaFinancieraFalloService.registrarFallo(idUsuario, operacion, "EndpointFinanciero",
+                    null, null, 403, "msg=permiso denegado / no autorizado");
         } catch (Exception ignored) {
             // Nunca enmascarar la excepción original.
         }

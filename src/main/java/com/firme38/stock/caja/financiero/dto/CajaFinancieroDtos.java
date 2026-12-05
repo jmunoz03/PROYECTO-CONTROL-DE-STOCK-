@@ -99,7 +99,11 @@ public final class CajaFinancieroDtos {
             String estado,
             String observacion,
             String claveIdempotencia,
-            Long idMovimientoReversado
+            Long idMovimientoReversado,
+            Integer idCaja,
+            String cajaNombre,
+            String tipoCuenta,
+            String usuario
     ) {
     }
 
@@ -274,6 +278,116 @@ public final class CajaFinancieroDtos {
             Integer idUsuario,
             String observacion,
             String claveIdempotencia
+    ) {
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Contratos operativos de la Caja (Etapa 10.3)                        */
+    /* ------------------------------------------------------------------ */
+
+    public record SesionResumenDTO(
+            Integer idSesionCaja,
+            Integer idCaja,
+            String cajaNombre,
+            String estado,
+            String usuarioApertura,
+            LocalDateTime fechaApertura,
+            LocalDateTime fechaCierre,
+            BigDecimal importeInicial,
+            BigDecimal ingresos,
+            BigDecimal egresos,
+            BigDecimal efectivoEsperado,
+            BigDecimal importeContado,
+            BigDecimal diferencia,
+            BigDecimal ventasCobradas,
+            Integer cantidadCobros,
+            BigDecimal gastos,
+            Integer cantidadGastos,
+            BigDecimal retiros,
+            Integer cantidadRetiros,
+            BigDecimal traspasosRecibidos,
+            BigDecimal traspasosEnviados,
+            Integer cantidadMovimientos,
+            Integer cantidadArqueos,
+            LocalDateTime ultimoArqueo
+    ) {
+    }
+
+    public record HistorialSesionDTO(
+            Integer idSesionCaja,
+            Integer idCaja,
+            String cajaNombre,
+            String usuarioApertura,
+            LocalDateTime fechaApertura,
+            LocalDateTime fechaCierre,
+            BigDecimal importeInicial,
+            String estado,
+            BigDecimal importeEsperado,
+            BigDecimal importeContado,
+            BigDecimal diferencia,
+            Integer cantidadMovimientos,
+            BigDecimal ingresos,
+            BigDecimal egresos,
+            Integer cantidadCobros,
+            BigDecimal ventasCobradas,
+            Integer cantidadGastos,
+            BigDecimal gastos,
+            Integer cantidadArqueos
+    ) {
+    }
+
+    public record SesionDetalleDTO(
+            SesionCajaDTO sesion,
+            SesionResumenDTO resumen,
+            List<MovimientoFinancieroDTO> movimientos,
+            List<GastoDTO> gastos,
+            List<ArqueoDTO> arqueos,
+            List<PagoVentaDTO> cobros,
+            List<TraspasoDTO> traspasos
+    ) {
+    }
+
+    public record BalanceItemDTO(
+            String clave,
+            String descripcion,
+            BigDecimal ingresos,
+            BigDecimal egresos,
+            BigDecimal neto,
+            Integer cantidad
+    ) {
+    }
+
+    public record BalanceDTO(
+            LocalDate desde,
+            LocalDate hasta,
+            LocalDateTime generado,
+            BigDecimal apertura,
+            BigDecimal ingresos,
+            BigDecimal egresos,
+            BigDecimal neto,
+            BigDecimal ventasCobradas,
+            BigDecimal pagosCompra,
+            BigDecimal gastos,
+            BigDecimal retiros,
+            BigDecimal traspasosRecibidos,
+            BigDecimal traspasosEnviados,
+            List<BalanceItemDTO> porTipoMovimiento,
+            List<BalanceItemDTO> porCuenta,
+            List<BalanceItemDTO> porMedioPago,
+            List<BalanceItemDTO> porDia
+    ) {
+    }
+
+    public record VentaCobroDTO(
+            Integer idVenta,
+            LocalDateTime fecha,
+            Integer idCliente,
+            String cliente,
+            String medioPago,
+            String estado,
+            BigDecimal total,
+            BigDecimal pagado,
+            BigDecimal pendiente
     ) {
     }
 }

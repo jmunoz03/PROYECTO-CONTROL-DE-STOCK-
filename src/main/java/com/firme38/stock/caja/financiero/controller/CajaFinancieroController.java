@@ -5,11 +5,13 @@ import com.firme38.stock.caja.financiero.dto.CajaFinancieroRequests.*;
 import com.firme38.stock.caja.financiero.service.CajaFinancieroService;
 import com.firme38.stock.security.UserPrincipal;
 import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -100,6 +102,28 @@ public class CajaFinancieroController {
         return service.obtenerSesion(id);
     }
 
+    @GetMapping("/sesiones/historial")
+    @PreAuthorize(ADMIN_VENDEDOR)
+    public List<HistorialSesionDTO> historialSesiones(
+            @RequestParam(required = false) String estado,
+            @RequestParam(required = false) Integer idCaja,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta) {
+        return service.historialSesiones(estado, idCaja, desde, hasta);
+    }
+
+    @GetMapping("/sesiones/{id}/resumen")
+    @PreAuthorize(ADMIN_VENDEDOR)
+    public SesionResumenDTO resumenSesion(@PathVariable Integer id) {
+        return service.sesionResumen(id);
+    }
+
+    @GetMapping("/sesiones/{id}/detalle")
+    @PreAuthorize(ADMIN_VENDEDOR)
+    public SesionDetalleDTO detalleSesion(@PathVariable Integer id) {
+        return service.sesionDetalle(id);
+    }
+
     @PostMapping("/sesiones/{id}/cerrar")
     @PreAuthorize(ADMIN_VENDEDOR)
     public CierreSesionResponse cerrarSesion(
@@ -117,8 +141,16 @@ public class CajaFinancieroController {
     @PreAuthorize(ADMIN_VENDEDOR)
     public List<MovimientoFinancieroDTO> listarMovimientos(
             @RequestParam(required = false) Integer idSesionCaja,
-            @RequestParam(required = false) Integer idCuentaFinanciera) {
-        return service.listarMovimientos(idSesionCaja, idCuentaFinanciera);
+            @RequestParam(required = false) Integer idCuentaFinanciera,
+            @RequestParam(required = false) String tipo,
+            @RequestParam(required = false) String estado,
+            @RequestParam(required = false) String origen,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
+            @RequestParam(required = false) Integer idCaja,
+            @RequestParam(required = false) Integer idUsuario) {
+        return service.listarMovimientos(idSesionCaja, idCuentaFinanciera, tipo, estado, origen,
+                desde, hasta, idCaja, idUsuario);
     }
 
     @PostMapping("/movimientos")
@@ -224,8 +256,10 @@ public class CajaFinancieroController {
 
     @GetMapping("/traspasos")
     @PreAuthorize(ADMIN_VENDEDOR)
-    public List<TraspasoDTO> listarTraspasos(@RequestParam(required = false) String estado) {
-        return service.listarTraspasos(estado);
+    public List<TraspasoDTO> listarTraspasos(
+            @RequestParam(required = false) String estado,
+            @RequestParam(required = false) Integer idSesion) {
+        return service.listarTraspasos(estado, idSesion);
     }
 
     @PostMapping("/traspasos")
@@ -314,5 +348,28 @@ public class CajaFinancieroController {
     public List<LiquidacionTarjetaDTO> listarLiquidacionesTarjeta(
             @RequestParam(required = false) String estado) {
         return service.listarLiquidacionesTarjeta(estado);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Operativa 10.3: balance y ventas a cobrar                           */
+    /* ------------------------------------------------------------------ */
+
+    @GetMapping("/balance")
+    @PreAuthorize(ADMIN_VENDEDOR)
+    public BalanceDTO balance(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta) {
+        return service.balance(desde, hasta);
+    }
+
+    @GetMapping("/ventas-cobro")
+    @PreAuthorize(ADMIN_VENDEDOR)
+    public List<VentaCobroDTO> listarVentasCobro(
+            @RequestParam(required = false) String estado,
+            @RequestParam(required = false) Integer idCliente,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
+            @RequestParam(defaultValue = "true") boolean soloPendientes) {
+        return service.listarVentasCobro(estado, idCliente, desde, hasta, soloPendientes);
     }
 }

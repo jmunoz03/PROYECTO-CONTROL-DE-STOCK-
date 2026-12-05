@@ -16,6 +16,7 @@ import {
   Store,
   Wallet,
   BarChart3,
+  Landmark,
   Settings,
   X,
 } from 'lucide-react'
@@ -33,8 +34,9 @@ const navItems = [
   { to: '/compras', label: 'Compras', icon: ShoppingCart, roles: ['Administrador', 'EncargadoStock', 'Consulta'] },
   { to: '/proveedores', label: 'Proveedores', icon: Truck, roles: ['Administrador', 'EncargadoStock', 'Consulta'] },
   { to: '/clientes', label: 'Clientes', icon: Users, roles: ['Administrador', 'Vendedor', 'EncargadoStock', 'Consulta'] },
-  { to: '/caja', label: 'Caja', icon: Wallet, roles: ['Administrador', 'Consulta'] },
+  { to: '/caja', label: 'Caja', icon: Wallet, roles: ['Administrador', 'Vendedor'] },
   { to: '/reportes', label: 'Reportes', icon: BarChart3, roles: ['Administrador', 'Vendedor', 'EncargadoStock', 'Consulta'] },
+  { to: '/finanzas', label: 'Finanzas', icon: Landmark, roles: ['Administrador', 'EncargadoStock', 'Consulta'] },
   { to: '/configuracion', label: 'Configuración', icon: Settings, roles: ['Administrador'] },
   { to: '/usuarios', label: 'Usuarios', icon: UserCog, roles: ['Administrador'] },
 ]

@@ -102,6 +102,10 @@ export interface MovimientoFinanciero {
   observacion: string | null
   claveIdempotencia: string
   idMovimientoReversado: number | null
+  idCaja: number | null
+  cajaNombre: string | null
+  tipoCuenta: TipoCuentaFinanciera
+  usuario: string | null
 }
 
 export interface PagoVenta {
@@ -264,4 +268,200 @@ export interface LiquidacionTarjeta {
   idUsuario: number
   observacion: string | null
   claveIdempotencia: string
+}
+
+/* ------------------------------------------------------------------ */
+/* Operativa de Caja (Etapa 10.3)                                      */
+/* ------------------------------------------------------------------ */
+
+export interface SesionResumen {
+  idSesionCaja: number
+  idCaja: number
+  cajaNombre: string
+  estado: EstadoSesion
+  usuarioApertura: string
+  fechaApertura: string
+  fechaCierre: string | null
+  importeInicial: number
+  ingresos: number
+  egresos: number
+  efectivoEsperado: number
+  importeContado: number | null
+  diferencia: number | null
+  ventasCobradas: number
+  cantidadCobros: number
+  gastos: number
+  cantidadGastos: number
+  retiros: number
+  cantidadRetiros: number
+  traspasosRecibidos: number
+  traspasosEnviados: number
+  cantidadMovimientos: number
+  cantidadArqueos: number
+  ultimoArqueo: string | null
+}
+
+export interface HistorialSesion {
+  idSesionCaja: number
+  idCaja: number
+  cajaNombre: string
+  usuarioApertura: string
+  fechaApertura: string
+  fechaCierre: string | null
+  importeInicial: number
+  estado: EstadoSesion
+  importeEsperado: number | null
+  importeContado: number | null
+  diferencia: number | null
+  cantidadMovimientos: number
+  ingresos: number
+  egresos: number
+  cantidadCobros: number
+  ventasCobradas: number
+  cantidadGastos: number
+  gastos: number
+  cantidadArqueos: number
+}
+
+export interface SesionDetalle {
+  sesion: SesionCaja
+  resumen: SesionResumen
+  movimientos: MovimientoFinanciero[]
+  gastos: Gasto[]
+  arqueos: ArqueoCaja[]
+  cobros: PagoVenta[]
+  traspasos: TraspasoCaja[]
+}
+
+export interface BalanceItem {
+  clave: string
+  descripcion: string
+  ingresos: number
+  egresos: number
+  neto: number
+  cantidad: number
+}
+
+export interface Balance {
+  desde: string
+  hasta: string
+  generado: string
+  apertura: number
+  ingresos: number
+  egresos: number
+  neto: number
+  ventasCobradas: number
+  pagosCompra: number
+  gastos: number
+  retiros: number
+  traspasosRecibidos: number
+  traspasosEnviados: number
+  porTipoMovimiento: BalanceItem[]
+  porCuenta: BalanceItem[]
+  porMedioPago: BalanceItem[]
+  porDia: BalanceItem[]
+}
+
+export interface VentaCobro {
+  idVenta: number
+  fecha: string
+  idCliente: number | null
+  cliente: string
+  medioPago: string
+  estado: string
+  total: number
+  pagado: number
+  pendiente: number
+}
+
+export interface AbrirSesionRequest {
+  idCaja: number
+  importeInicial: number
+  observaciones?: string | null
+  claveIdempotencia: string
+}
+
+export interface CerrarSesionRequest {
+  importeContado: number
+  observaciones?: string | null
+  claveIdempotencia: string
+}
+
+export interface MovimientoManualRequest {
+  idCuentaFinanciera: number
+  idSesionCaja?: number | null
+  tipoMovimiento: string
+  signo: number
+  importe: number
+  observacion?: string | null
+  claveIdempotencia: string
+}
+
+export interface RetiroRequest {
+  idSesionCaja: number
+  importe: number
+  observacion?: string | null
+  claveIdempotencia: string
+}
+
+export interface GastoRequest {
+  idCategoriaGasto: number
+  concepto: string
+  importe: number
+  idMedioPago: number
+  idCuentaFinanciera: number
+  idSesionCaja?: number | null
+  comprobante?: string | null
+  observaciones?: string | null
+  claveIdempotencia: string
+}
+
+export interface DetalleArqueoRequest {
+  denominacion: number
+  cantidad: number
+  tipo: string
+}
+
+export interface ArqueoRequest {
+  idSesionCaja: number
+  efectivoContado: number
+  observacion?: string | null
+  detalles?: DetalleArqueoRequest[]
+  claveIdempotencia: string
+}
+
+export interface PagoVentaRequest {
+  idVenta: number
+  idMedioPago: number
+  idCuentaFinanciera: number
+  idSesionCaja?: number | null
+  importeAplicado: number
+  importeRecibido: number
+  observacion?: string | null
+  claveIdempotencia: string
+}
+
+export interface TraspasoRequest {
+  idCaja: number
+  idSesionOrigen: number
+  idUsuarioEntrante: number
+  importe: number
+  observacion?: string | null
+  claveIdempotencia: string
+}
+
+export interface ConfirmarTraspasoRequest {
+  idSesionDestino: number
+  claveIdempotencia: string
+}
+
+export interface RechazarTraspasoRequest {
+  motivo?: string | null
+  claveIdempotencia: string
+}
+
+export interface ReversionRequest {
+  motivo: string
+  claveIdempotencia: string
+  idSesionCajaReversion?: number | null
 }

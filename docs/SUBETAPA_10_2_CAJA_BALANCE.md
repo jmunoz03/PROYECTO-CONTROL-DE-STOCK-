@@ -56,6 +56,20 @@ sqlcmd -S "localhost\SQLEXPRESS" -E -d SIAM_TEST -b -I -f 65001 -i "src\main\res
 
 Los scripts son idempotentes: pueden re-ejecutarse sin duplicar objetos ni datos.
 
+### 3.1 Scripts de remediación 10.2.1 (aplicados)
+
+| Orden | Script | Contenido |
+|---|---|---|
+| 5 | `V10_2_5__remediacion_10_2_1.sql` | Anulación segura de venta/compra con reversión, triggers y endurecimiento de SP |
+| 6 | `V10_2_6__remediacion_10_2_1_pendientes.sql` | Endurecimiento de SP pendientes (auth antes de idempotencia, locks, 2601/2627) |
+| 7 | `V10_2_7__anulacion_compra_con_reversion.sql` | Anulación de compra PENDIENTE con reversión de pagos |
+| 8 | `V10_2_8__anulacion_compra_recibida_compensatoria.sql` | Anulación de compra RECIBIDA con compensación de stock |
+| 9 | `V10_2_9__auditoria_fallo_persistencia_segura.sql` | Persistencia de auditoría de fallos vía SP `EXECUTE AS OWNER` |
+| 10 | `V10_2_10__idempotencia_concurrente_replay.sql` | Replay idempotente bajo concurrencia (pago compra, reversión, pago venta, apertura de sesión) |
+| 11 | `V10_2_11__reporte_alertas_stock_vista_segura.sql` | Vista `vw_ReporteAlertasStock` + `GRANT SELECT` acotado |
+
+Todos con guarda `IF DB_NAME() <> N'SIAM_TEST' THROW ...`, `CREATE OR ALTER`/idempotentes y re-ejecutables.
+
 ## 4. Modelo de datos
 
 Tablas nuevas en `dbo`:
@@ -130,6 +144,16 @@ Verificado que `firme38_app`:
 - No recibió `db_datawriter` ni se alteró `db_denydatawriter`.
 - No se tocaron permisos de tablas históricas.
 
+### 6.1 Permisos agregados por la remediación 10.2.1
+
+Todos son grants por objeto, sin DML amplio ni cambios a roles de base:
+
+- `V10_2_9`: `GRANT EXECUTE` sobre `dbo.SP_AuditoriaFinancieraFallo_Registrar`.
+- `V10_2_10`: `GRANT EXECUTE` sobre los 4 SP de replay idempotente.
+- `V10_2_11`: `GRANT SELECT` sobre `dbo.vw_ReporteAlertasStock`; la tabla base `dbo.AlertaStock` sigue denegada (error 229 verificado).
+
+`db_datawriter` / `db_denydatawriter` de `firme38_app` permanecen intactos. No se otorgaron permisos DML de tabla para el dominio financiero.
+
 ## 7. Backend
 
 Paquete: `com.firme38.stock.caja.financiero`
@@ -199,10 +223,12 @@ Archivo agregado: `frontend/src/types/cajaFinanciero.ts`.
 mvn -q test
 ```
 
-Resultado: **41 tests, 0 fallos**.
+Resultado original de 10.2: **41 tests, 0 fallos**. Tras la remediación 10.2.1: **51 tests unitarios, 0 fallos** (10 nuevos: 6 de auditoría de fallos, 2 de reversión, 2 de export null-safe).
 
-- 18 tests nuevos en `CajaFinancieroControllerSecurityTest` (401/403/200, validación 400, 404, separación de roles).
-- 23 tests preexistentes (10.1 y reportes) siguen pasando.
+- 18 tests en `CajaFinancieroControllerSecurityTest` (401/403/200, validación 400, 404, separación de roles).
+- 51 tests unitarios en total, incluidos los preexistentes de 10.1 y reportes.
+
+Además, suite de integración **opt-in** contra `SIAM_TEST` (requiere `SIAM_TEST_INTEGRATION=true` y `SIAM_TEST_DB_PASSWORD`): **9 tests, 0 fallos**. Cubre replay/mismatch, concurrencia, anulación de compra RECIBIDA, anulación de venta, vista de alertas y persistencia de auditoría.
 
 ### Smoke SQL
 
@@ -241,14 +267,23 @@ ni `StockActual`) fue modificado.
 - No hay UI definitiva de Caja (10.3+).
 - Liquidación de tarjetas y cuentas corrientes quedan como infraestructura; no se
   implementó el flujo completo de cobranza ni conciliación bancaria.
-- Los pagos exitosos sobre ventas/compras históricas no se ejecutaron para no
-  alterar datos reales; se cubren los caminos de rechazo, idempotencia y
-  validación. La prueba de éxito requiere datos sintéticos de venta/compra que
-  esta subetapa no está autorizada a crear.
+- Los pagos exitosos sobre ventas/compras **históricas** no se ejecutaron para no
+  alterar datos reales. La Subetapa 10.2.1 sí creó datos sintéticos
+  `TEST-CAJA-1021-*` en `SIAM_TEST` y cubrió los caminos de éxito (pago,
+  reversión, anulación de venta y de compra PENDIENTE/RECIBIDA) sin tocar
+  históricos ni producción.
+- La idempotencia de anulaciones es idempotente por estado, no *payload-bound*
+  entre entidades distintas (limitación residual documentada en el informe final).
 - `ConfiguracionNegocio` sigue sin filas y con DENY preexistente; el diagnóstico
   10.1 mantiene su valor por defecto `Firme38`.
 
 ## 12. Reversión / limpieza
+
+> **No ejecutado en la campaña 10.2.1.** Las reglas de la campaña prohíben
+> `DELETE`/`TRUNCATE`/`DROP`; los datos `TEST-CAJA-1021-*` se dejan documentados.
+> El bloque siguiente es referencial y solo podría ejecutarse en `SIAM_TEST` con
+> autorización explícita y revisión previa (los triggers de inmutabilidad pueden
+> bloquear movimientos confirmados).
 
 Para eliminar solo datos sintéticos (nunca históricos):
 

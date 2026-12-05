@@ -24,6 +24,11 @@ import { ReporteStockPage } from './pages/reportes/ReporteStockPage'
 import { ReporteMovimientosPage } from './pages/reportes/ReporteMovimientosPage'
 import { ReporteGananciasPage } from './pages/reportes/ReporteGananciasPage'
 import { ConfiguracionPage } from './pages/ConfiguracionPage'
+import { FinanzasHubPage } from './pages/finanzas/FinanzasHubPage'
+import { ConciliacionPage } from './pages/finanzas/ConciliacionPage'
+import { CuentasPorPagarPage } from './pages/finanzas/CuentasPorPagarPage'
+import { ReportesFinancierosPage } from './pages/finanzas/ReportesFinancierosPage'
+import { AlertasPage } from './pages/finanzas/AlertasPage'
 
 export default function App() {
   return (
@@ -44,10 +49,19 @@ export default function App() {
               <Route path="/compras" element={<ComprasPage />} />
               <Route path="/proveedores" element={<ProveedoresPage />} />
               <Route path="/clientes" element={<ClientesPage />} />
-              <Route element={<ProtectedRoute roles={['Administrador', 'Consulta']} />}>
+              <Route element={<ProtectedRoute roles={['Administrador', 'Vendedor']} />}>
                 <Route path="/caja" element={<CajaPage />} />
               </Route>
               <Route path="/reportes" element={<ReportesHubPage />} />
+              <Route element={<ProtectedRoute roles={['Administrador', 'EncargadoStock', 'Consulta']} />}>
+                <Route path="/finanzas" element={<FinanzasHubPage />} />
+                <Route path="/finanzas/cuentas-por-pagar" element={<CuentasPorPagarPage />} />
+              </Route>
+              <Route element={<ProtectedRoute roles={['Administrador', 'Consulta']} />}>
+                <Route path="/finanzas/conciliacion" element={<ConciliacionPage />} />
+                <Route path="/finanzas/reportes" element={<ReportesFinancierosPage />} />
+                <Route path="/finanzas/alertas" element={<AlertasPage />} />
+              </Route>
               <Route element={<ProtectedRoute roles={['Administrador', 'Vendedor', 'Consulta']} />}>
                 <Route path="/reportes/ventas" element={<ReporteVentasPage />} />
               </Route>

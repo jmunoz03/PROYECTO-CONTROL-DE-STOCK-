@@ -1,4 +1,4 @@
-import react from '@vitejs/plugin-react'
+﻿import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 
@@ -9,17 +9,18 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:8081',
+        target: 'http://127.0.0.1:8092',
         changeOrigin: true,
       },
       '/productos': {
-        target: 'http://127.0.0.1:8081',
+        target: 'http://127.0.0.1:8092',
         changeOrigin: true,
       },
       '/categorias': {
-        target: 'http://127.0.0.1:8081',
+        target: 'http://127.0.0.1:8092',
         changeOrigin: true,
       },
     },
   },
 })
+

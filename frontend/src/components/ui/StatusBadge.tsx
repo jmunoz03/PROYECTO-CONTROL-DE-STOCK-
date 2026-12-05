@@ -12,6 +12,13 @@ const styles: Record<string, string> = {
   VENTA: 'bg-blue-50 text-blue-700 border-blue-200',
   DEVOLUCION: 'bg-violet-50 text-violet-700 border-violet-200',
   AJUSTE: 'bg-slate-100 text-slate-700 border-slate-200',
+  ABIERTA: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  CERRADA: 'bg-slate-100 text-slate-700 border-slate-200',
+  CONFIRMADO: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  ANULADO: 'bg-red-50 text-red-700 border-red-200',
+  RECHAZADO: 'bg-red-50 text-red-700 border-red-200',
+  ACTIVA: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  INACTIVA: 'bg-slate-100 text-slate-700 border-slate-200',
 }
 
 export function StatusBadge({ value }: StatusBadgeProps) {

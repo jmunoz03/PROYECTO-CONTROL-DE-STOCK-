@@ -87,17 +87,14 @@ public class ReporteStockService {
     }
 
     public List<StockAlertaDTO> alertas(Integer page, Integer size) {
-        // Current state alerts (actuales) + historical
-        String actuales = "SELECT NULL AS idAlerta, v.IdVariante, p.Nombre AS productoNombre, v.SKU, v.StockActual, v.StockMinimo, GETDATE() AS fecha, 0 AS atendida, 'ACTUAL' AS tipo " +
-                "FROM VarianteProducto v JOIN Producto p ON p.IdProducto=v.IdProducto WHERE v.StockActual <= v.StockMinimo";
-        String historicas = "SELECT a.IdAlerta, a.IdVariante, p.Nombre AS productoNombre, v.SKU, a.StockActual, a.StockMinimo, a.Fecha, a.Atendida, 'HISTORICA' AS tipo " +
-                "FROM AlertaStock a JOIN VarianteProducto v ON v.IdVariante=a.IdVariante JOIN Producto p ON p.IdProducto=v.IdProducto";
-        String sql = "SELECT idAlerta, IdVariante, productoNombre, SKU, StockActual, StockMinimo, fecha, atendida, tipo FROM (" + actuales + " UNION ALL " + historicas + ") x ORDER BY tipo ASC, fecha DESC";
-        // simple limit for safety
+        // Vista dbo.vw_ReporteAlertasStock: ownership chaining sobre AlertaStock.
+        // firme38_app solo tiene SELECT sobre la vista, nunca sobre la tabla base.
         int s = ReportePagingUtil.size(size);
         int p = ReportePagingUtil.page(page);
-        String paged = sql + " OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
-        return jdbcTemplate.query(paged, (rs, rn) -> new StockAlertaDTO(
+        String sql = "SELECT idAlerta, IdVariante, productoNombre, SKU, StockActual, StockMinimo, fecha, atendida, tipo " +
+                "FROM dbo.vw_ReporteAlertasStock ORDER BY tipo ASC, fecha DESC, IdVariante ASC, idAlerta ASC " +
+                "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+        return jdbcTemplate.query(sql, (rs, rn) -> new StockAlertaDTO(
                 (Integer) rs.getObject("idAlerta"), rs.getInt("IdVariante"), rs.getString("productoNombre"), rs.getString("SKU"),
                 rs.getInt("StockActual"), rs.getInt("StockMinimo"), rs.getTimestamp("fecha").toLocalDateTime(), rs.getInt("atendida"), rs.getString("tipo")
         ), ReportePagingUtil.offset(p, s), s);

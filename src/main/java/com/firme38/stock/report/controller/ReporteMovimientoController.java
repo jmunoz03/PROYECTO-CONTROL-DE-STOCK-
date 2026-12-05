@@ -11,6 +11,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 @RestController
@@ -43,7 +44,8 @@ public class ReporteMovimientoController {
         var meta = meta("Reporte de Movimientos de Stock", periodo, desde, hasta, filtros(tipoMovimiento, usuarioId, productoId, varianteId, compraId, ventaId));
         var headers = List.of("ID", "Fecha", "Producto", "SKU", "Talle", "Color", "Tipo", "Cantidad", "Usuario", "Compra", "Venta", "Observación");
         List<List<Object>> rows = new ArrayList<>();
-        for (var m : all) rows.add(List.of(m.idMovimiento(), m.fecha(), m.productoNombre(), m.sku(), m.talle(), m.color(), m.tipoMovimiento(), m.cantidad(), m.usuarioNombre(), m.idCompra(), m.idVenta(), m.observacion()));
+        // Arrays.asList tolera columnas opcionales nulas (compra/venta/talle/color/observacion).
+        for (var m : all) rows.add(Arrays.asList(m.idMovimiento(), m.fecha(), m.productoNombre(), m.sku(), m.talle(), m.color(), m.tipoMovimiento(), m.cantidad(), m.usuarioNombre(), m.idCompra(), m.idVenta(), m.observacion()));
         return ReporteExportUtil.excelResponse(exportService.excel(meta, headers, rows, List.of("Total registros"), List.of(all.size())), "reporte_movimientos.xlsx");
     }
 
@@ -56,7 +58,7 @@ public class ReporteMovimientoController {
         var meta = meta("Reporte de Movimientos de Stock", periodo, desde, hasta, filtros(tipoMovimiento, usuarioId, productoId, varianteId, compraId, ventaId));
         var headers = List.of("Fecha", "Producto", "SKU", "Tipo", "Cant.", "Usuario", "Obs.");
         List<List<Object>> rows = new ArrayList<>();
-        for (var m : all) rows.add(List.of(m.fecha(), m.productoNombre(), m.sku(), m.tipoMovimiento(), m.cantidad(), m.usuarioNombre(), m.observacion()));
+        for (var m : all) rows.add(Arrays.asList(m.fecha(), m.productoNombre(), m.sku(), m.tipoMovimiento(), m.cantidad(), m.usuarioNombre(), m.observacion()));
         return ReporteExportUtil.pdfResponse(exportService.pdf(meta, headers, rows, List.of("Total registros"), List.of(all.size())), "reporte_movimientos.pdf");
     }
 

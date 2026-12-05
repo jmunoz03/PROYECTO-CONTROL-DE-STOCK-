@@ -1,7 +1,9 @@
 # Subetapa 10.2.1 — Informe A-R (Remediación integral)
 
+> **DOCUMENTO HISTÓRICO / SUPERSEDED.** El estado vigente de la Subetapa 10.2.1 es **CERRADA**. Ver `docs/SUBETAPA_10_2_1_INFORME_FINAL.md` (A–V) y la sección "RECONCILIACION" al final de este archivo.
+
 **Fecha:** 2026-11-30  
-**Estado:** **OBSERVACIÓN / INCOMPLETO** — no se declara completada.  
+**Estado al 2026-11-30 (histórico):** **OBSERVACIÓN / INCOMPLETO** — superado por el cierre **CERRADA** del informe final.  
 **Alcance ejecutado:** remediación parcial en `SIAM_TEST` + backend Java; sin 10.3, sin UI, sin cambios en producción.
 
 ---
@@ -248,3 +250,20 @@ Compilación: `mvn -q -DskipTests compile` **PASS**; `mvn -q -DskipTests test-co
 - **Históricos/StockActual intactos:** confirmado por snapshot (Ventas/VarianteProducto/StockSum/MovimientoStock/PagoVenta sin cambio; deltas solo TEST-CAJA-1021).
 - **10.3 no iniciada:** confirmado.
 - **Subetapa 10.2.1:** **NO COMPLETADA — OBSERVACIÓN/INCOMPLETO**. Quedan hallazgos críticos/altos pendientes con evidencia insuficiente (RECIBIDA compensación, auditoría post-rollback demostrada, concurrencia real, matriz SP completa, tests SQL/Maven/HTTP/regresión completos, documentación reconciliada).
+
+---
+
+## RECONCILIACION 2026-12-01 (cierre definitivo post-campana 10.2.1)
+
+Este informe A-R queda **superseded / histórico** por `docs/SUBETAPA_10_2_1_INFORME_FINAL.md` (A-V), que contiene la evidencia definitiva de la campaña de cierre y el estado **CERRADA**. No debe usarse como estado vigente. Cambios de estado respecto de lo aquí reportado:
+
+- Concurrencia real: de NO EJECUTADO a **PASS** (5 escenarios A-E, sin duplicacion de efectos).
+- HTTP 8081: de NO EJECUTADO a **PASS** (auth/403/validacion/404/405/409, idempotencia, anulacion compra, auditoria E2E).
+- Auditoria post-rollback: de OBSERVACION a **PASS** (defecto de permisos INSERT corregido con V10_2_9; **10 filas** saneadas persistidas, 0 secretos; filas 8-10 de integracion/HTTP).
+- Anulacion compra RECIBIDA con pagos/mixto/sesion cerrada/reversion previa: de OBSERVACION a **PASS** (SQL C4-C15 + HTTP).
+- ReversarMovimiento HTTP: defecto de parametro OUTPUT posicion 5 corregido; **PASS** (200 + idempotente; id 80 bajo concurrencia).
+- Snapshot y reconciliacion por variante: de PARCIAL a **PASS** (variante 1 neto TEST +8; resto 0).
+- Maven: **51/51 PASS** (10 tests nuevos) + **9/9** tests de integracion opt-in contra SIAM_TEST.
+- Idempotencia concurrente: de OBSERVACION a **PASS** con V10_2_10 (replay real; 2x200 mismo id; mismatch 52718/53012/52008).
+- Reportes preexistentes: de OBSERVACION a **PASS/FIXED** (V10_2_11 vista segura para alertas; export null-safe con `Arrays.asList`; alertas 200, excel 200, pdf 200).
+- Estado final 10.2.1: **CERRADA**. Las reservas 1-4 (tests automatizados, idempotencia concurrente, endpoints de reportes, reconciliacion documental) quedaron resueltas. Persiste solo una limitacion residual documentada (idempotencia de anulaciones no payload-bound entre entidades distintas). Detalle y decision en el informe FINAL, seccion V.

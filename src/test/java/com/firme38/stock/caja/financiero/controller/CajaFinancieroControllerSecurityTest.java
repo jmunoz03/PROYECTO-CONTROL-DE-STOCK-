@@ -17,6 +17,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -250,6 +251,106 @@ class CajaFinancieroControllerSecurityTest {
                 List.of(), null, null, LocalDateTime.now()));
         mockMvc.perform(get("/api/caja/financiero/resumen")
                         .with(authentication(auth(1, "ADMINISTRADOR"))))
+                .andExpect(status().isOk());
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Operativa 10.3                                                      */
+    /* ------------------------------------------------------------------ */
+
+    @Test
+    void consultaNoPuedeVerOperativaDeCaja() throws Exception {
+        for (String path : List.of(
+                "/api/caja/financiero/sesiones/historial",
+                "/api/caja/financiero/sesiones/10/resumen",
+                "/api/caja/financiero/sesiones/10/detalle",
+                "/api/caja/financiero/balance",
+                "/api/caja/financiero/ventas-cobro",
+                "/api/caja/financiero/movimientos")) {
+            mockMvc.perform(get(path).with(authentication(auth(3, "CONSULTA"))))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void vendedorPuedeVerHistorialDeSesiones() throws Exception {
+        when(service.historialSesiones(any(), any(), any(), any())).thenReturn(List.of());
+        mockMvc.perform(get("/api/caja/financiero/sesiones/historial")
+                        .with(authentication(auth(2, "VENDEDOR"))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void vendedorPuedeVerResumenDeSesion() throws Exception {
+        when(service.sesionResumen(10)).thenReturn(new SesionResumenDTO(
+                10, 1, "Caja Principal", "ABIERTA", "Test User",
+                LocalDateTime.now(), null, new BigDecimal("1000.00"),
+                BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("1000.00"),
+                null, null, BigDecimal.ZERO, 0, BigDecimal.ZERO, 0,
+                BigDecimal.ZERO, 0, BigDecimal.ZERO, BigDecimal.ZERO, 0, 0, null));
+        mockMvc.perform(get("/api/caja/financiero/sesiones/10/resumen")
+                        .with(authentication(auth(2, "VENDEDOR"))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void resumenDeSesionInexistenteDevuelve404() throws Exception {
+        when(service.sesionResumen(999))
+                .thenThrow(new CajaFinancieroNotFoundException("La sesión de caja no existe."));
+        mockMvc.perform(get("/api/caja/financiero/sesiones/999/resumen")
+                        .with(authentication(auth(2, "VENDEDOR"))))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void vendedorPuedeVerDetalleDeSesion() throws Exception {
+        when(service.sesionDetalle(10)).thenReturn(new SesionDetalleDTO(
+                null, null, List.of(), List.of(), List.of(), List.of(), List.of()));
+        mockMvc.perform(get("/api/caja/financiero/sesiones/10/detalle")
+                        .with(authentication(auth(2, "VENDEDOR"))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void vendedorPuedeVerBalance() throws Exception {
+        when(service.balance(any(), any())).thenReturn(new BalanceDTO(
+                LocalDate.now(), LocalDate.now(), LocalDateTime.now(), BigDecimal.ZERO,
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                List.of(), List.of(), List.of(), List.of()));
+        mockMvc.perform(get("/api/caja/financiero/balance")
+                        .param("desde", "2026-01-01")
+                        .param("hasta", "2026-01-31")
+                        .with(authentication(auth(2, "VENDEDOR"))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void balanceConFechaInvalidaDevuelve400() throws Exception {
+        mockMvc.perform(get("/api/caja/financiero/balance")
+                        .param("desde", "no-es-fecha")
+                        .with(authentication(auth(2, "VENDEDOR"))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void vendedorPuedeVerVentasACobrar() throws Exception {
+        when(service.listarVentasCobro(any(), any(), any(), any(), eq(true))).thenReturn(List.of());
+        mockMvc.perform(get("/api/caja/financiero/ventas-cobro")
+                        .with(authentication(auth(2, "VENDEDOR"))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void vendedorPuedeFiltrarMovimientos() throws Exception {
+        when(service.listarMovimientos(any(), any(), any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(List.of());
+        mockMvc.perform(get("/api/caja/financiero/movimientos")
+                        .param("tipo", "COBRO_VENTA")
+                        .param("estado", "CONFIRMADO")
+                        .param("desde", "2026-01-01")
+                        .param("hasta", "2026-01-31")
+                        .with(authentication(auth(2, "VENDEDOR"))))
                 .andExpect(status().isOk());
     }
 }

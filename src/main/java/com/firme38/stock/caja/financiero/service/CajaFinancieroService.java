@@ -302,13 +302,24 @@ public class CajaFinancieroService {
     }
 
     public List<MovimientoFinancieroDTO> listarMovimientos(Integer idSesionCaja, Integer idCuentaFinanciera) {
+        return listarMovimientos(idSesionCaja, idCuentaFinanciera, null, null, null, null, null, null, null);
+    }
+
+    public List<MovimientoFinancieroDTO> listarMovimientos(
+            Integer idSesionCaja, Integer idCuentaFinanciera, String tipo, String estado,
+            String origen, LocalDate desde, LocalDate hasta, Integer idCaja, Integer idUsuario) {
+        validarRango(desde, hasta);
         StringBuilder sql = new StringBuilder("""
                 SELECT m.IdMovimientoFinanciero, m.IdCuentaFinanciera, cf.Nombre AS CuentaNombre,
+                       cf.Tipo AS TipoCuenta, cf.IdCaja, c.Nombre AS CajaNombre,
                        m.IdSesionCaja, m.TipoMovimiento, m.Signo, m.Importe, m.FechaMovimiento,
-                       m.IdUsuario, m.Origen, m.IdOrigen, m.Estado, m.Observacion,
+                       m.IdUsuario, CONCAT(u.Nombre, ' ', u.Apellido) AS Usuario,
+                       m.Origen, m.IdOrigen, m.Estado, m.Observacion,
                        m.ClaveIdempotencia, m.IdMovimientoReversado
                 FROM dbo.MovimientoFinanciero m
                 INNER JOIN dbo.CuentaFinanciera cf ON cf.IdCuentaFinanciera = m.IdCuentaFinanciera
+                LEFT JOIN dbo.Caja c ON c.IdCaja = cf.IdCaja
+                LEFT JOIN dbo.Usuario u ON u.IdUsuario = m.IdUsuario
                 """);
         List<String> filtros = new ArrayList<>();
         List<Object> args = new ArrayList<>();
@@ -319,6 +330,34 @@ public class CajaFinancieroService {
         if (idCuentaFinanciera != null) {
             filtros.add("m.IdCuentaFinanciera = ?");
             args.add(idCuentaFinanciera);
+        }
+        if (idCaja != null) {
+            filtros.add("cf.IdCaja = ?");
+            args.add(idCaja);
+        }
+        if (idUsuario != null) {
+            filtros.add("m.IdUsuario = ?");
+            args.add(idUsuario);
+        }
+        if (tipo != null && !tipo.isBlank()) {
+            filtros.add("m.TipoMovimiento = ?");
+            args.add(tipo.trim().toUpperCase());
+        }
+        if (estado != null && !estado.isBlank()) {
+            filtros.add("m.Estado = ?");
+            args.add(estado.trim().toUpperCase());
+        }
+        if (origen != null && !origen.isBlank()) {
+            filtros.add("m.Origen = ?");
+            args.add(origen.trim().toUpperCase());
+        }
+        if (desde != null) {
+            filtros.add("m.FechaMovimiento >= ?");
+            args.add(java.sql.Date.valueOf(desde));
+        }
+        if (hasta != null) {
+            filtros.add("m.FechaMovimiento < DATEADD(day, 1, ?)");
+            args.add(java.sql.Date.valueOf(hasta));
         }
         if (!filtros.isEmpty()) {
             sql.append(" WHERE ").append(String.join(" AND ", filtros));
@@ -343,7 +382,11 @@ public class CajaFinancieroService {
                 rs.getString("Estado"),
                 rs.getString("Observacion"),
                 rs.getString("ClaveIdempotencia"),
-                rs.getObject("IdMovimientoReversado") == null ? null : rs.getLong("IdMovimientoReversado"));
+                rs.getObject("IdMovimientoReversado") == null ? null : rs.getLong("IdMovimientoReversado"),
+                (Integer) rs.getObject("IdCaja"),
+                rs.getString("CajaNombre"),
+                rs.getString("TipoCuenta"),
+                rs.getString("Usuario"));
     }
 
     public List<GastoDTO> listarGastos(Integer idSesionCaja) {
@@ -599,6 +642,10 @@ public class CajaFinancieroService {
     }
 
     public List<TraspasoDTO> listarTraspasos(String estado) {
+        return listarTraspasos(estado, null);
+    }
+
+    public List<TraspasoDTO> listarTraspasos(String estado, Integer idSesion) {
         StringBuilder sql = new StringBuilder("""
                 SELECT t.IdTraspasoCaja, t.IdCaja, c.Nombre AS CajaNombre, t.IdSesionOrigen,
                        t.IdSesionDestino, t.IdUsuarioSaliente,
@@ -612,10 +659,19 @@ public class CajaFinancieroService {
                 INNER JOIN dbo.Usuario us ON us.IdUsuario = t.IdUsuarioSaliente
                 INNER JOIN dbo.Usuario ue ON ue.IdUsuario = t.IdUsuarioEntrante
                 """);
+        List<String> filtros = new ArrayList<>();
         List<Object> args = new ArrayList<>();
         if (estado != null && !estado.isBlank()) {
-            sql.append(" WHERE t.Estado = ? ");
+            filtros.add("t.Estado = ?");
             args.add(estado.trim().toUpperCase());
+        }
+        if (idSesion != null) {
+            filtros.add("(t.IdSesionOrigen = ? OR t.IdSesionDestino = ?)");
+            args.add(idSesion);
+            args.add(idSesion);
+        }
+        if (!filtros.isEmpty()) {
+            sql.append(" WHERE ").append(String.join(" AND ", filtros));
         }
         sql.append(" ORDER BY t.FechaHora DESC, t.IdTraspasoCaja DESC");
         return jdbcTemplate.query(sql.toString(), (rs, i) -> new TraspasoDTO(
@@ -644,14 +700,25 @@ public class CajaFinancieroService {
     /* ------------------------------------------------------------------ */
 
     public OperacionResponse reversarMovimiento(Long idMovimiento, ReversionRequest request, Integer usuarioId) {
-        Long id = ejecutar("{call dbo.SP_Caja_ReversarMovimiento(?,?,?,?,?,?)}",
-                List.of(p(Types.BIGINT, idMovimiento),
-                        p(Types.INTEGER, usuarioId),
-                        p(Types.VARCHAR, request.motivo()),
-                        p(Types.VARCHAR, request.claveIdempotencia()),
-                        p(Types.INTEGER, request.idSesionCajaReversion())),
-                Map.of(5, Types.BIGINT),
-                cs -> cs.getLong(5));
+        // SP_Caja_ReversarMovimiento tiene el parametro OUTPUT en la posicion 5 y un
+        // parametro de entrada posterior (posicion 6). El helper generico asigna entradas
+        // de forma secuencial, por lo que no puede saltear la posicion OUTPUT.
+        Long id = jdbcTemplate.execute((ConnectionCallback<Long>) connection -> {
+            try (CallableStatement cs = connection.prepareCall("{call dbo.SP_Caja_ReversarMovimiento(?,?,?,?,?,?)}")) {
+                cs.setLong(1, idMovimiento);
+                cs.setInt(2, usuarioId);
+                cs.setString(3, request.motivo());
+                cs.setString(4, request.claveIdempotencia());
+                cs.registerOutParameter(5, Types.BIGINT);
+                if (request.idSesionCajaReversion() == null) {
+                    cs.setNull(6, Types.INTEGER);
+                } else {
+                    cs.setInt(6, request.idSesionCajaReversion());
+                }
+                cs.execute();
+                return cs.getLong(5);
+            }
+        });
         return new OperacionResponse("MovimientoFinanciero", id, "Reversión registrada.");
     }
 
@@ -791,8 +858,469 @@ public class CajaFinancieroService {
     }
 
     /* ------------------------------------------------------------------ */
+    /* Operativa de caja: resumen, historial, detalle, balance y cobros     */
+    /* ------------------------------------------------------------------ */
+
+    public SesionResumenDTO sesionResumen(Integer idSesionCaja) {
+        SesionCajaDTO sesion = obtenerSesion(idSesionCaja);
+        ResumenMovimientos mov = resumenMovimientos(idSesionCaja);
+        ResumenCobros cobros = resumenCobros(idSesionCaja);
+        ResumenGastos gastos = resumenGastos(idSesionCaja);
+        ResumenArqueos arqueos = resumenArqueos(idSesionCaja);
+
+        boolean cerrada = "CERRADA".equalsIgnoreCase(sesion.estado());
+        BigDecimal esperado = cerrada
+                ? nz(sesion.importeEsperado())
+                : nz(sesion.importeInicial()).add(mov.ingresos()).subtract(mov.egresos());
+        BigDecimal contado = cerrada ? sesion.importeContado() : null;
+        BigDecimal diferencia = cerrada ? sesion.diferencia() : null;
+
+        return new SesionResumenDTO(
+                sesion.id(),
+                sesion.idCaja(),
+                sesion.cajaNombre(),
+                sesion.estado(),
+                sesion.usuarioApertura(),
+                sesion.fechaApertura(),
+                sesion.fechaCierre(),
+                nz(sesion.importeInicial()),
+                mov.ingresos(),
+                mov.egresos(),
+                esperado,
+                contado,
+                diferencia,
+                cobros.importe(),
+                cobros.cantidad(),
+                gastos.importe(),
+                gastos.cantidad(),
+                mov.retiros(),
+                mov.cantidadRetiros(),
+                mov.traspasosRecibidos(),
+                mov.traspasosEnviados(),
+                mov.cantidadMovimientos(),
+                arqueos.cantidad(),
+                arqueos.ultimo());
+    }
+
+    private ResumenMovimientos resumenMovimientos(Integer idSesionCaja) {
+        List<ResumenMovimientos> list = jdbcTemplate.query("""
+                SELECT ISNULL(SUM(CASE WHEN m.Signo = 1 AND m.TipoMovimiento <> 'APERTURA'
+                                       THEN m.Importe ELSE 0 END), 0) AS Ingresos,
+                       ISNULL(SUM(CASE WHEN m.Signo = -1 THEN m.Importe ELSE 0 END), 0) AS Egresos,
+                       ISNULL(SUM(CASE WHEN m.TipoMovimiento = 'RETIRO' THEN m.Importe ELSE 0 END), 0) AS Retiros,
+                       ISNULL(SUM(CASE WHEN m.TipoMovimiento = 'RETIRO' THEN 1 ELSE 0 END), 0) AS CantidadRetiros,
+                       ISNULL(SUM(CASE WHEN m.TipoMovimiento = 'TRASPASO' AND m.Signo = 1
+                                       THEN m.Importe ELSE 0 END), 0) AS TraspasosRecibidos,
+                       ISNULL(SUM(CASE WHEN m.TipoMovimiento = 'TRASPASO' AND m.Signo = -1
+                                       THEN m.Importe ELSE 0 END), 0) AS TraspasosEnviados,
+                       COUNT(*) AS CantidadMovimientos
+                FROM dbo.MovimientoFinanciero m
+                INNER JOIN dbo.CuentaFinanciera cf ON cf.IdCuentaFinanciera = m.IdCuentaFinanciera
+                WHERE m.IdSesionCaja = ? AND cf.Tipo = 'EFECTIVO' AND m.Estado = 'CONFIRMADO'
+                """, (rs, i) -> new ResumenMovimientos(
+                rs.getBigDecimal("Ingresos"),
+                rs.getBigDecimal("Egresos"),
+                rs.getBigDecimal("Retiros"),
+                rs.getInt("CantidadRetiros"),
+                rs.getBigDecimal("TraspasosRecibidos"),
+                rs.getBigDecimal("TraspasosEnviados"),
+                rs.getInt("CantidadMovimientos")), idSesionCaja);
+        return list.isEmpty()
+                ? new ResumenMovimientos(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0,
+                BigDecimal.ZERO, BigDecimal.ZERO, 0)
+                : list.get(0);
+    }
+
+    private ResumenCobros resumenCobros(Integer idSesionCaja) {
+        List<ResumenCobros> list = jdbcTemplate.query("""
+                SELECT COUNT(*) AS Cantidad, ISNULL(SUM(ImporteAplicado), 0) AS Importe
+                FROM dbo.PagoVenta
+                WHERE IdSesionCaja = ? AND Estado = 'CONFIRMADO'
+                """, (rs, i) -> new ResumenCobros(rs.getInt("Cantidad"), rs.getBigDecimal("Importe")),
+                idSesionCaja);
+        return list.isEmpty() ? new ResumenCobros(0, BigDecimal.ZERO) : list.get(0);
+    }
+
+    private ResumenGastos resumenGastos(Integer idSesionCaja) {
+        List<ResumenGastos> list = jdbcTemplate.query("""
+                SELECT COUNT(*) AS Cantidad, ISNULL(SUM(Importe), 0) AS Importe
+                FROM dbo.Gasto
+                WHERE IdSesionCaja = ? AND Estado = 'CONFIRMADO'
+                """, (rs, i) -> new ResumenGastos(rs.getInt("Cantidad"), rs.getBigDecimal("Importe")),
+                idSesionCaja);
+        return list.isEmpty() ? new ResumenGastos(0, BigDecimal.ZERO) : list.get(0);
+    }
+
+    private ResumenArqueos resumenArqueos(Integer idSesionCaja) {
+        List<ResumenArqueos> list = jdbcTemplate.query("""
+                SELECT COUNT(*) AS Cantidad, MAX(Fecha) AS Ultimo
+                FROM dbo.ArqueoCaja
+                WHERE IdSesionCaja = ? AND Estado = 'CONFIRMADO'
+                """, (rs, i) -> new ResumenArqueos(rs.getInt("Cantidad"), toLdt(rs.getTimestamp("Ultimo"))),
+                idSesionCaja);
+        return list.isEmpty() ? new ResumenArqueos(0, null) : list.get(0);
+    }
+
+    public List<HistorialSesionDTO> historialSesiones(String estado, Integer idCaja, LocalDate desde, LocalDate hasta) {
+        validarRango(desde, hasta);
+        StringBuilder sql = new StringBuilder("""
+                SELECT s.IdSesionCaja, s.IdCaja, c.Nombre AS CajaNombre,
+                       CONCAT(u.Nombre, ' ', u.Apellido) AS UsuarioApertura,
+                       s.FechaApertura, s.FechaCierre, s.ImporteInicial, s.Estado,
+                       s.ImporteEsperado, s.ImporteContado, s.Diferencia,
+                       (SELECT COUNT(*) FROM dbo.MovimientoFinanciero m
+                          INNER JOIN dbo.CuentaFinanciera cf ON cf.IdCuentaFinanciera = m.IdCuentaFinanciera
+                         WHERE m.IdSesionCaja = s.IdSesionCaja AND cf.Tipo = 'EFECTIVO'
+                           AND m.Estado = 'CONFIRMADO' AND m.TipoMovimiento <> 'APERTURA') AS CantidadMovimientos,
+                       (SELECT ISNULL(SUM(m.Importe), 0) FROM dbo.MovimientoFinanciero m
+                          INNER JOIN dbo.CuentaFinanciera cf ON cf.IdCuentaFinanciera = m.IdCuentaFinanciera
+                         WHERE m.IdSesionCaja = s.IdSesionCaja AND cf.Tipo = 'EFECTIVO'
+                           AND m.Estado = 'CONFIRMADO' AND m.Signo = 1
+                           AND m.TipoMovimiento <> 'APERTURA') AS Ingresos,
+                       (SELECT ISNULL(SUM(m.Importe), 0) FROM dbo.MovimientoFinanciero m
+                          INNER JOIN dbo.CuentaFinanciera cf ON cf.IdCuentaFinanciera = m.IdCuentaFinanciera
+                         WHERE m.IdSesionCaja = s.IdSesionCaja AND cf.Tipo = 'EFECTIVO'
+                           AND m.Estado = 'CONFIRMADO' AND m.Signo = -1) AS Egresos,
+                       (SELECT COUNT(*) FROM dbo.PagoVenta p
+                         WHERE p.IdSesionCaja = s.IdSesionCaja AND p.Estado = 'CONFIRMADO') AS CantidadCobros,
+                       (SELECT ISNULL(SUM(p.ImporteAplicado), 0) FROM dbo.PagoVenta p
+                         WHERE p.IdSesionCaja = s.IdSesionCaja AND p.Estado = 'CONFIRMADO') AS VentasCobradas,
+                       (SELECT COUNT(*) FROM dbo.Gasto g
+                         WHERE g.IdSesionCaja = s.IdSesionCaja AND g.Estado = 'CONFIRMADO') AS CantidadGastos,
+                       (SELECT ISNULL(SUM(g.Importe), 0) FROM dbo.Gasto g
+                         WHERE g.IdSesionCaja = s.IdSesionCaja AND g.Estado = 'CONFIRMADO') AS Gastos,
+                       (SELECT COUNT(*) FROM dbo.ArqueoCaja a
+                         WHERE a.IdSesionCaja = s.IdSesionCaja AND a.Estado = 'CONFIRMADO') AS CantidadArqueos
+                FROM dbo.SesionCaja s
+                INNER JOIN dbo.Caja c ON c.IdCaja = s.IdCaja
+                INNER JOIN dbo.Usuario u ON u.IdUsuario = s.IdUsuarioApertura
+                """);
+        List<String> filtros = new ArrayList<>();
+        List<Object> args = new ArrayList<>();
+        if (estado != null && !estado.isBlank()) {
+            filtros.add("s.Estado = ?");
+            args.add(estado.trim().toUpperCase());
+        }
+        if (idCaja != null) {
+            filtros.add("s.IdCaja = ?");
+            args.add(idCaja);
+        }
+        if (desde != null) {
+            filtros.add("s.FechaApertura >= ?");
+            args.add(java.sql.Date.valueOf(desde));
+        }
+        if (hasta != null) {
+            filtros.add("s.FechaApertura < DATEADD(day, 1, ?)");
+            args.add(java.sql.Date.valueOf(hasta));
+        }
+        if (!filtros.isEmpty()) {
+            sql.append(" WHERE ").append(String.join(" AND ", filtros));
+        }
+        sql.append(" ORDER BY s.FechaApertura DESC, s.IdSesionCaja DESC");
+        return jdbcTemplate.query(sql.toString(), (rs, i) -> new HistorialSesionDTO(
+                rs.getInt("IdSesionCaja"),
+                rs.getInt("IdCaja"),
+                rs.getString("CajaNombre"),
+                rs.getString("UsuarioApertura"),
+                toLdt(rs.getTimestamp("FechaApertura")),
+                toLdt(rs.getTimestamp("FechaCierre")),
+                rs.getBigDecimal("ImporteInicial"),
+                rs.getString("Estado"),
+                rs.getBigDecimal("ImporteEsperado"),
+                rs.getBigDecimal("ImporteContado"),
+                rs.getBigDecimal("Diferencia"),
+                rs.getInt("CantidadMovimientos"),
+                nz(rs.getBigDecimal("Ingresos")),
+                nz(rs.getBigDecimal("Egresos")),
+                rs.getInt("CantidadCobros"),
+                nz(rs.getBigDecimal("VentasCobradas")),
+                rs.getInt("CantidadGastos"),
+                nz(rs.getBigDecimal("Gastos")),
+                rs.getInt("CantidadArqueos")), args.toArray());
+    }
+
+    public SesionDetalleDTO sesionDetalle(Integer idSesionCaja) {
+        SesionCajaDTO sesion = obtenerSesion(idSesionCaja);
+        SesionResumenDTO resumen = sesionResumen(idSesionCaja);
+        List<MovimientoFinancieroDTO> movimientos = listarMovimientos(idSesionCaja, null);
+        List<GastoDTO> gastos = listarGastos(idSesionCaja);
+        List<ArqueoDTO> arqueos = listarArqueos(idSesionCaja);
+        List<PagoVentaDTO> cobros = listarCobros(idSesionCaja, null, null);
+        List<TraspasoDTO> traspasos = listarTraspasos(null, idSesionCaja);
+        return new SesionDetalleDTO(sesion, resumen, movimientos, gastos, arqueos, cobros, traspasos);
+    }
+
+    public List<PagoVentaDTO> listarCobros(Integer idSesionCaja, LocalDate desde, LocalDate hasta) {
+        StringBuilder sql = new StringBuilder("""
+                SELECT p.IdPagoVenta, p.IdVenta, p.IdMedioPago, mp.Nombre AS MedioPago,
+                       p.IdCuentaFinanciera, cf.Nombre AS CuentaNombre, p.IdSesionCaja,
+                       p.ImporteAplicado, p.ImporteRecibido, p.Vuelto, p.FechaPago, p.IdUsuario,
+                       p.Estado, p.Observacion, p.ClaveIdempotencia
+                FROM dbo.PagoVenta p
+                INNER JOIN dbo.MedioPago mp ON mp.IdMedioPago = p.IdMedioPago
+                INNER JOIN dbo.CuentaFinanciera cf ON cf.IdCuentaFinanciera = p.IdCuentaFinanciera
+                """);
+        List<String> filtros = new ArrayList<>();
+        List<Object> args = new ArrayList<>();
+        if (idSesionCaja != null) {
+            filtros.add("p.IdSesionCaja = ?");
+            args.add(idSesionCaja);
+        }
+        if (desde != null) {
+            filtros.add("p.FechaPago >= ?");
+            args.add(java.sql.Date.valueOf(desde));
+        }
+        if (hasta != null) {
+            filtros.add("p.FechaPago < DATEADD(day, 1, ?)");
+            args.add(java.sql.Date.valueOf(hasta));
+        }
+        if (!filtros.isEmpty()) {
+            sql.append(" WHERE ").append(String.join(" AND ", filtros));
+        }
+        sql.append(" ORDER BY p.FechaPago DESC, p.IdPagoVenta DESC");
+        return jdbcTemplate.query(sql.toString(), (rs, i) -> new PagoVentaDTO(
+                rs.getInt("IdPagoVenta"),
+                rs.getInt("IdVenta"),
+                rs.getInt("IdMedioPago"),
+                rs.getString("MedioPago"),
+                rs.getInt("IdCuentaFinanciera"),
+                rs.getString("CuentaNombre"),
+                (Integer) rs.getObject("IdSesionCaja"),
+                rs.getBigDecimal("ImporteAplicado"),
+                rs.getBigDecimal("ImporteRecibido"),
+                rs.getBigDecimal("Vuelto"),
+                toLdt(rs.getTimestamp("FechaPago")),
+                rs.getInt("IdUsuario"),
+                rs.getString("Estado"),
+                rs.getString("Observacion"),
+                rs.getString("ClaveIdempotencia")), args.toArray());
+    }
+
+    public List<VentaCobroDTO> listarVentasCobro(String estado, Integer idCliente,
+                                                 LocalDate desde, LocalDate hasta,
+                                                 boolean soloPendientes) {
+        StringBuilder sql = new StringBuilder("""
+                SELECT v.IdVenta, v.Fecha, v.IdCliente,
+                       COALESCE(NULLIF(LTRIM(RTRIM(CONCAT(cl.Nombre, ' ', cl.Apellido))), ''),
+                                'Consumidor final') AS Cliente,
+                       v.MedioPago, v.Estado, v.Total,
+                       ISNULL((SELECT SUM(p.ImporteAplicado) FROM dbo.PagoVenta p
+                                WHERE p.IdVenta = v.IdVenta AND p.Estado = 'CONFIRMADO'), 0) AS Pagado
+                FROM dbo.Venta v
+                LEFT JOIN dbo.Cliente cl ON cl.IdCliente = v.IdCliente
+                """);
+        List<String> filtros = new ArrayList<>();
+        List<Object> args = new ArrayList<>();
+        String estadoFiltro = (estado == null || estado.isBlank()) ? "CONFIRMADA" : estado.trim().toUpperCase();
+        if (!"TODAS".equals(estadoFiltro)) {
+            filtros.add("v.Estado = ?");
+            args.add(estadoFiltro);
+        }
+        if (idCliente != null) {
+            filtros.add("v.IdCliente = ?");
+            args.add(idCliente);
+        }
+        if (desde != null) {
+            filtros.add("v.Fecha >= ?");
+            args.add(java.sql.Date.valueOf(desde));
+        }
+        if (hasta != null) {
+            filtros.add("v.Fecha < DATEADD(day, 1, ?)");
+            args.add(java.sql.Date.valueOf(hasta));
+        }
+        if (!filtros.isEmpty()) {
+            sql.append(" WHERE ").append(String.join(" AND ", filtros));
+        }
+        sql.append(" ORDER BY v.Fecha DESC, v.IdVenta DESC");
+        List<VentaCobroDTO> ventas = jdbcTemplate.query(sql.toString(), (rs, i) -> {
+            BigDecimal total = nz(rs.getBigDecimal("Total"));
+            BigDecimal pagado = nz(rs.getBigDecimal("Pagado"));
+            return new VentaCobroDTO(
+                    rs.getInt("IdVenta"),
+                    toLdt(rs.getTimestamp("Fecha")),
+                    (Integer) rs.getObject("IdCliente"),
+                    rs.getString("Cliente"),
+                    rs.getString("MedioPago"),
+                    rs.getString("Estado"),
+                    total,
+                    pagado,
+                    total.subtract(pagado));
+        }, args.toArray());
+        if (!soloPendientes) {
+            return ventas;
+        }
+        return ventas.stream().filter(v -> v.pendiente().compareTo(BigDecimal.ZERO) > 0).toList();
+    }
+
+    private static void validarRango(LocalDate desde, LocalDate hasta) {
+        if (desde != null && hasta != null && desde.isAfter(hasta)) {
+            throw new IllegalArgumentException("La fecha desde no puede ser posterior a la fecha hasta.");
+        }
+    }
+
+    public BalanceDTO balance(LocalDate desde, LocalDate hasta) {
+        LocalDate desdeFinal = desde != null ? desde : LocalDate.now().withDayOfMonth(1);
+        LocalDate hastaFinal = hasta != null ? hasta : LocalDate.now();
+        if (desdeFinal.isAfter(hastaFinal)) {
+            throw new IllegalArgumentException("La fecha desde no puede ser posterior a la fecha hasta.");
+        }
+
+        BigDecimal apertura = jdbcTemplate.query("""
+                SELECT ISNULL(SUM(Importe), 0) AS Total
+                FROM dbo.MovimientoFinanciero
+                WHERE Estado = 'CONFIRMADO' AND TipoMovimiento = 'APERTURA'
+                  AND FechaMovimiento >= ? AND FechaMovimiento < DATEADD(day, 1, ?)
+                """, (rs, i) -> nz(rs.getBigDecimal("Total")),
+                java.sql.Date.valueOf(desdeFinal), java.sql.Date.valueOf(hastaFinal)).get(0);
+
+        List<BalanceItemDTO> porTipo = jdbcTemplate.query("""
+                SELECT m.TipoMovimiento AS Clave,
+                       ISNULL(SUM(CASE WHEN m.Signo = 1 THEN m.Importe ELSE 0 END), 0) AS Ingresos,
+                       ISNULL(SUM(CASE WHEN m.Signo = -1 THEN m.Importe ELSE 0 END), 0) AS Egresos,
+                       COUNT(*) AS Cantidad
+                FROM dbo.MovimientoFinanciero m
+                WHERE m.Estado = 'CONFIRMADO' AND m.TipoMovimiento <> 'APERTURA'
+                  AND m.FechaMovimiento >= ? AND m.FechaMovimiento < DATEADD(day, 1, ?)
+                GROUP BY m.TipoMovimiento
+                ORDER BY m.TipoMovimiento
+                """, (rs, i) -> balanceItem(
+                rs.getString("Clave"), etiquetaTipo(rs.getString("Clave")),
+                rs.getBigDecimal("Ingresos"), rs.getBigDecimal("Egresos"), rs.getInt("Cantidad")),
+                java.sql.Date.valueOf(desdeFinal), java.sql.Date.valueOf(hastaFinal));
+
+        List<BalanceItemDTO> porCuenta = jdbcTemplate.query("""
+                SELECT cf.Nombre AS Clave, CONCAT(cf.Tipo, ' · ', cf.Nombre) AS Descripcion,
+                       ISNULL(SUM(CASE WHEN m.Signo = 1 THEN m.Importe ELSE 0 END), 0) AS Ingresos,
+                       ISNULL(SUM(CASE WHEN m.Signo = -1 THEN m.Importe ELSE 0 END), 0) AS Egresos,
+                       COUNT(*) AS Cantidad
+                FROM dbo.MovimientoFinanciero m
+                INNER JOIN dbo.CuentaFinanciera cf ON cf.IdCuentaFinanciera = m.IdCuentaFinanciera
+                WHERE m.Estado = 'CONFIRMADO' AND m.TipoMovimiento <> 'APERTURA'
+                  AND m.FechaMovimiento >= ? AND m.FechaMovimiento < DATEADD(day, 1, ?)
+                GROUP BY cf.IdCuentaFinanciera, cf.Tipo, cf.Nombre
+                ORDER BY cf.Tipo, cf.Nombre
+                """, (rs, i) -> balanceItem(
+                rs.getString("Clave"), rs.getString("Descripcion"),
+                rs.getBigDecimal("Ingresos"), rs.getBigDecimal("Egresos"), rs.getInt("Cantidad")),
+                java.sql.Date.valueOf(desdeFinal), java.sql.Date.valueOf(hastaFinal));
+
+        List<BalanceItemDTO> porDia = jdbcTemplate.query("""
+                SELECT CONVERT(varchar(10), m.FechaMovimiento, 23) AS Clave,
+                       ISNULL(SUM(CASE WHEN m.Signo = 1 THEN m.Importe ELSE 0 END), 0) AS Ingresos,
+                       ISNULL(SUM(CASE WHEN m.Signo = -1 THEN m.Importe ELSE 0 END), 0) AS Egresos,
+                       COUNT(*) AS Cantidad
+                FROM dbo.MovimientoFinanciero m
+                WHERE m.Estado = 'CONFIRMADO' AND m.TipoMovimiento <> 'APERTURA'
+                  AND m.FechaMovimiento >= ? AND m.FechaMovimiento < DATEADD(day, 1, ?)
+                GROUP BY CONVERT(varchar(10), m.FechaMovimiento, 23)
+                ORDER BY Clave
+                """, (rs, i) -> balanceItem(
+                rs.getString("Clave"), rs.getString("Clave"),
+                rs.getBigDecimal("Ingresos"), rs.getBigDecimal("Egresos"), rs.getInt("Cantidad")),
+                java.sql.Date.valueOf(desdeFinal), java.sql.Date.valueOf(hastaFinal));
+
+        List<BalanceItemDTO> porMedioPago = jdbcTemplate.query("""
+                SELECT mp.Nombre AS Clave,
+                       ISNULL(SUM(CASE WHEN x.Origen = 'COBRO' THEN x.Importe ELSE 0 END), 0) AS Ingresos,
+                       ISNULL(SUM(CASE WHEN x.Origen = 'GASTO' THEN x.Importe ELSE 0 END), 0) AS Egresos,
+                       COUNT(*) AS Cantidad
+                FROM (
+                    SELECT p.IdMedioPago, p.ImporteAplicado AS Importe, 'COBRO' AS Origen
+                    FROM dbo.PagoVenta p
+                    WHERE p.Estado = 'CONFIRMADO' AND p.FechaPago >= ? AND p.FechaPago < DATEADD(day, 1, ?)
+                    UNION ALL
+                    SELECT g.IdMedioPago, g.Importe, 'GASTO'
+                    FROM dbo.Gasto g
+                    WHERE g.Estado = 'CONFIRMADO' AND g.FechaGasto >= ? AND g.FechaGasto < DATEADD(day, 1, ?)
+                ) x
+                INNER JOIN dbo.MedioPago mp ON mp.IdMedioPago = x.IdMedioPago
+                GROUP BY mp.IdMedioPago, mp.Nombre
+                ORDER BY mp.Nombre
+                """, (rs, i) -> balanceItem(
+                rs.getString("Clave"), rs.getString("Clave"),
+                rs.getBigDecimal("Ingresos"), rs.getBigDecimal("Egresos"), rs.getInt("Cantidad")),
+                java.sql.Date.valueOf(desdeFinal), java.sql.Date.valueOf(hastaFinal),
+                java.sql.Date.valueOf(desdeFinal), java.sql.Date.valueOf(hastaFinal));
+
+        BigDecimal ingresos = sumarBalance(porTipo, true);
+        BigDecimal egresos = sumarBalance(porTipo, false);
+        BigDecimal ventasCobradas = montoTipo(porTipo, "COBRO_VENTA", true);
+        BigDecimal pagosCompra = montoTipo(porTipo, "PAGO_COMPRA", false);
+        BigDecimal gastos = montoTipo(porTipo, "GASTO", false);
+        BigDecimal retiros = montoTipo(porTipo, "RETIRO", false);
+        BigDecimal traspasosRecibidos = montoTipo(porTipo, "TRASPASO", true);
+        BigDecimal traspasosEnviados = montoTipo(porTipo, "TRASPASO", false);
+
+        return new BalanceDTO(desdeFinal, hastaFinal, LocalDateTime.now(), apertura,
+                ingresos, egresos, ingresos.subtract(egresos),
+                ventasCobradas, pagosCompra, gastos, retiros,
+                traspasosRecibidos, traspasosEnviados,
+                porTipo, porCuenta, porMedioPago, porDia);
+    }
+
+    private static BalanceItemDTO balanceItem(String clave, String descripcion,
+                                              BigDecimal ingresos, BigDecimal egresos, int cantidad) {
+        BigDecimal ing = nz(ingresos);
+        BigDecimal egr = nz(egresos);
+        return new BalanceItemDTO(clave, descripcion, ing, egr, ing.subtract(egr), cantidad);
+    }
+
+    private static BigDecimal sumarBalance(List<BalanceItemDTO> items, boolean ingresos) {
+        return items.stream()
+                .map(i -> ingresos ? i.ingresos() : i.egresos())
+                .map(CajaFinancieroService::nz)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private static BigDecimal montoTipo(List<BalanceItemDTO> items, String tipo, boolean ingresos) {
+        return items.stream()
+                .filter(i -> tipo.equals(i.clave()))
+                .map(i -> ingresos ? i.ingresos() : i.egresos())
+                .map(CajaFinancieroService::nz)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private static String etiquetaTipo(String tipo) {
+        return switch (tipo == null ? "" : tipo) {
+            case "INGRESO" -> "Ingreso manual";
+            case "EGRESO" -> "Egreso manual";
+            case "RETIRO" -> "Retiro";
+            case "TRANSFERENCIA" -> "Transferencia entre cuentas";
+            case "GASTO" -> "Gasto";
+            case "COBRO_VENTA" -> "Cobro de venta";
+            case "PAGO_COMPRA" -> "Pago de compra";
+            case "TRASPASO" -> "Traspaso entre cajas";
+            case "REVERSION" -> "Reversión";
+            case "AJUSTE" -> "Ajuste";
+            case "LIQUIDACION" -> "Liquidación de tarjeta";
+            case "CIERRE" -> "Cierre";
+            default -> tipo;
+        };
+    }
+
+    /* ------------------------------------------------------------------ */
     /* Infraestructura JDBC                                                */
     /* ------------------------------------------------------------------ */
+
+    private record ResumenMovimientos(
+            BigDecimal ingresos,
+            BigDecimal egresos,
+            BigDecimal retiros,
+            int cantidadRetiros,
+            BigDecimal traspasosRecibidos,
+            BigDecimal traspasosEnviados,
+            int cantidadMovimientos
+    ) {
+    }
+
+    private record ResumenCobros(int cantidad, BigDecimal importe) {
+    }
+
+    private record ResumenGastos(int cantidad, BigDecimal importe) {
+    }
+
+    private record ResumenArqueos(int cantidad, LocalDateTime ultimo) {
+    }
 
     private record Param(int type, Object value) {
     }
